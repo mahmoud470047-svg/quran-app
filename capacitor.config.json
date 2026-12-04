@@ -1,0 +1,6 @@
+{
+  "appId": "com.mahmoud470047.quranapp",
+  "appName": "القرآن الكريم",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
