@@ -2,5 +2,8 @@
   "appId": "com.mahmoud470047.quranapp",
   "appName": "القرآن الكريم",
   "webDir": "www",
-  "bundledWebRuntime": false
+  "bundledWebRuntime": false,
+  "server": {
+    "url": "https://mahmoud470047-svg.github.io/quran-app/"
+  }
 }
