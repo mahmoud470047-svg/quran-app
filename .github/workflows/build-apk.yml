@@ -33,10 +33,13 @@ jobs:
 
       - name: Add Android platform
         run: npx cap add android
+    
+      - name: Generate Capacitor assets
+        run: npx @capacitor/assets generate --android
 
       - name: Sync Android
         run: npx cap sync android
-
+        
       - name: Build APK
         run: |
           cd android
