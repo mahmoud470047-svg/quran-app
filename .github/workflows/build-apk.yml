@@ -33,9 +33,10 @@ jobs:
 
       - name: Add Android platform
         run: npx cap add android
-    
+  
       - name: Generate Capacitor assets
-        run: npx @capacitor/assets generate --android
+        run: npx @capacitor/assets generate --iconPath icon.png --splashPath icon.png --android
+                
 
       - name: Sync Android
         run: npx cap sync android
