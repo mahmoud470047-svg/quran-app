@@ -35,7 +35,11 @@ jobs:
         run: npx cap add android
   
       - name: Generate Capacitor assets
-        run: npx @capacitor/assets generate --iconPath icon.png --splashPath icon.png --android
+        run: |
+          mkdir -p assets
+          cp icon.png assets/icon.png
+          npx @capacitor/assets generate --android
+          
                 
 
       - name: Sync Android
