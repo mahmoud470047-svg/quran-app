@@ -773,7 +773,7 @@ applyCfg();
 
 
 // ===== التذكيرات والإشعارات (داخل تطبيق الأندرويد فقط) =====
-const REM_DEF = {m:{on:false, t:"06:00"}, e:{on:false, t:"17:30"}, p:{on:false}, fm:{on:false}, wd:{on:false}, kf:{on:false}, dh:{on:false, t:"09:00"}, wt:{on:false, t:"22:30"}, pos:null};
+const REM_DEF = {m:{on:true, t:"06:00"}, e:{on:true, t:"17:30"}, p:{on:true}, ad:{on:true, who:"makkah"}, fm:{on:true}, wd:{on:true}, kf:{on:true}, dh:{on:true, t:"09:00"}, wt:{on:true, t:"22:30"}, pos:null};
 let rem = Object.assign({}, REM_DEF, store.get("rem", {}));
 const isNative = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
 let _ln = null;
@@ -787,21 +787,25 @@ const PRAYER_AR = {Fajr:"الفجر", Dhuhr:"الظهر", Asr:"العصر", Magh
 const saveRem = () => store.set("rem", rem);
 const CH = "reminders";
 const CH_DEF = {id: CH, name: "التذكيرات", description: "تذكيرات الأذكار والصلاة والصيام", importance: 4, visibility: 1, vibration: true};
+const ADHAN_LIST = [
+  {id:"makkah", name:"الأذان المكي بصوت شيخ المؤذنين (١)"},
+  {id:"makkah2", name:"الأذان المكي بصوت شيخ المؤذنين (٢)"},
+  {id:"minshawi", name:"أذان المنشاوي"},
+  {id:"mulla", name:"علي ملا: أذان الفجر (يُستخدم للفجر فقط)", fajr:true}
+];
+const adhanFor = k => { const a = ADHAN_LIST.find(x => x.id === rem.ad.who) || ADHAN_LIST[0]; return (a.fajr && k !== "Fajr") ? "makkah" : a.id; };
+async function ensureAdhanChannel(who){
+  const LN = getLN(); if(!LN) return;
+  try{ await LN.createChannel({id: "adhan_" + who, name: "الأذان", description: "الأذان عند دخول وقت الصلاة", importance: 5, visibility: 1, vibration: true, sound: "adhan_" + who + ".mp3"}); }catch(e){}
+}
 async function initNotifications(){
   const LN = getLN(); if(!LN) return;
   try{
     await LN.createChannel(CH_DEF);
+    if(rem.ad && rem.ad.on) await ensureAdhanChannel(rem.ad.who);
     const p = await LN.checkPermissions();
     if(p.display !== "granted") await LN.requestPermissions();
   }catch(e){}
-}
-async function testNotification(){
-  const LN = getLN(); if(!LN) return "no-plugin";
-  await LN.createChannel(CH_DEF).catch(() => {});
-  const perm = await LN.requestPermissions();
-  if(perm.display !== "granted") return "denied";
-  await LN.schedule({notifications: [{id: 9, title: "اختبار الإشعارات", body: "الإشعارات تعمل بنجاح ✅", channelId: CH, schedule: {at: new Date(Date.now() + 3000), allowWhileIdle: true}}]});
-  return "ok";
 }
 
 function getPos(){
@@ -832,6 +836,20 @@ function prayerNotifications(days){
       const at = new Date(yy, mo - 1, d, hh, mm - 10);
       if(at > now && at < limit)
         out.push({id: id++, title: "تذكير بالصلاة", body: `باقي ١٠ دقائق على أذان ${PRAYER_AR[k]}`, schedule: {at, allowWhileIdle: true}});
+    }
+  }
+  return out;
+}
+function adhanNotifications(days){
+  const now = new Date(), limit = new Date(now.getTime() + 7 * 86400000);
+  const out = []; let id = 300000;
+  for(const day of days){
+    const [d, mo, yy] = day.date.gregorian.date.split("-").map(Number);
+    for(const k of Object.keys(PRAYER_AR)){
+      const [hh, mm] = day.timings[k].slice(0, 5).split(":").map(Number);
+      const at = new Date(yy, mo - 1, d, hh, mm);
+      if(at > now && at < limit)
+        out.push({id: id++, title: `حان الآن موعد أذان ${PRAYER_AR[k]}`, body: "حيَّ على الصلاة", channelId: "adhan_" + adhanFor(k), schedule: {at, allowWhileIdle: true}});
     }
   }
   return out;
@@ -873,13 +891,14 @@ async function applyReminders(){
     list.push({id: 4, title: "تذكير بالصيام", body: "غداً الخميس: يُستحب صيامه", schedule: {on: {weekday: 4, hour: 20, minute: 0}, repeats: true, allowWhileIdle: true}});
   }
   if(rem.kf.on) list.push({id: 5, title: "يوم الجمعة", body: "اقرأ سورة الكهف وأكثر من الصلاة على النبي ﷺ", schedule: {on: {weekday: 6, hour: 9, minute: 0}, repeats: true, allowWhileIdle: true}});
-  if(rem.p.on || rem.wd.on){
+  if(rem.p.on || rem.wd.on || rem.ad.on){
     const pos = await getPos(); fallback = !!pos.fallback;
     const days = await calendarDays(pos);
     if(rem.p.on) list.push(...prayerNotifications(days));
+    if(rem.ad.on){ await ensureAdhanChannel(rem.ad.who); await ensureAdhanChannel(adhanFor("Dhuhr")); list.push(...adhanNotifications(days)); }
     if(rem.wd.on) list.push(...occasionNotifications(days));
   }
-  list.forEach(n => n.channelId = CH);
+  list.forEach(n => { if(!n.channelId) n.channelId = CH; n.smallIcon = "ic_stat_icon"; });
   if(list.length) await LN.schedule({notifications: list});
   return {count: list.length, fallback};
 }
@@ -919,18 +938,15 @@ function showReminders(){
   card("☀️ أذكار الصباح (كل يوم)", "m", true);
   card("🌙 أذكار المساء (كل يوم)", "e", true);
   card("🕌 قبل كل صلاة بـ ١٠ دقائق", "p", false);
+  card("🔊 الأذان عند دخول وقت الصلاة", "ad", false);
+  { const last = box.lastChild; const sel = document.createElement("select"); sel.className = "srch"; sel.style.marginTop = "10px";
+    ADHAN_LIST.forEach(a => { const o = document.createElement("option"); o.value = a.id; o.textContent = a.name; if(rem.ad.who === a.id) o.selected = true; sel.appendChild(o); });
+    sel.onchange = () => { rem.ad.who = sel.value; run(); }; last.appendChild(sel); }
   card("🌤️ صلاة الضحى (كل يوم)", "dh", true);
   card("🌌 الوتر وقيام الليل (كل يوم)", "wt", true);
   card("📿 صيام الاثنين والخميس (تذكير مساء اليوم السابق)", "fm", false);
   card("🌕 الأيام البيض وعرفة وعاشوراء ورمضان", "wd", false);
   card("🕋 الجمعة: سورة الكهف والصلاة على النبي ﷺ", "kf", false);
-  const tb = document.createElement("button"); tb.className = "cat"; tb.style.fontSize = "17px";
-  tb.textContent = "🔔 إرسال إشعار تجريبي الآن";
-  tb.onclick = async () => {
-    const r = await testNotification().catch(e => "error:" + ((e && (e.message || e.errorMessage || e.code)) || e));
-    status.textContent = r === "no-plugin" ? "إضافة الإشعارات غير موجودة داخل هذا التطبيق. لازم تبني APK جديد من GitHub (بعد رفع package.json وتعديل ملف البناء) وتثبّته." : r.startsWith("error:") ? "تعذّر الإرسال. السبب: " + r.slice(6) : r === "ok" ? "سيصلك إشعار بعد ثوانٍ. لو لم يصل، افتح إعدادات الهاتف ← التطبيقات ← القرآن الكريم ← الإشعارات وفعّلها." : r === "denied" ? "صلاحية الإشعارات مرفوضة. افتح إعدادات الهاتف ← التطبيقات ← القرآن الكريم ← الإشعارات وفعّلها." : "تعذّر إرسال الإشعار.";
-  };
-  box.appendChild(tb);
   box.appendChild(status);
   const note = document.createElement("p");
   note.style.cssText = "color:var(--mute);font-size:12px;line-height:1.9";
