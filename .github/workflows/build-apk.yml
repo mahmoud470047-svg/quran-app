@@ -26,25 +26,28 @@ jobs:
           java-version: 21
 
       - name: Install dependencies
-        run: npm install
+        run: npm install --legacy-peer-deps
 
       - name: Build website
         run: npm run build
 
       - name: Add Android platform
         run: npx cap add android
-  
+
+      - name: Add permissions
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/></manifest>#' $M
+
       - name: Generate Capacitor assets
         run: |
           mkdir -p assets
           cp icon.png assets/icon.png
           npx @capacitor/assets generate --android
-          
-                
 
       - name: Sync Android
         run: npx cap sync android
-        
+
       - name: Build APK
         run: |
           cd android
