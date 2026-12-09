@@ -827,7 +827,7 @@ async function calendarDays(pos){
   return out;
 }
 function prayerNotifications(days){
-  const now = new Date(), limit = new Date(now.getTime() + 7 * 86400000);
+  const now = new Date(), limit = new Date(now.getTime() + 30 * 86400000);
   const out = []; let id = 100000;
   for(const day of days){
     const [d, mo, yy] = day.date.gregorian.date.split("-").map(Number);
@@ -841,7 +841,7 @@ function prayerNotifications(days){
   return out;
 }
 function adhanNotifications(days){
-  const now = new Date(), limit = new Date(now.getTime() + 7 * 86400000);
+  const now = new Date(), limit = new Date(now.getTime() + 30 * 86400000);
   const out = []; let id = 300000;
   for(const day of days){
     const [d, mo, yy] = day.date.gregorian.date.split("-").map(Number);
@@ -855,7 +855,7 @@ function adhanNotifications(days){
   return out;
 }
 function occasionNotifications(days){
-  const now = new Date(), limit = new Date(now.getTime() + 21 * 86400000);
+  const now = new Date(), limit = new Date(now.getTime() + 30 * 86400000);
   const out = []; let id = 200000;
   for(const day of days){
     const [d, mo, yy] = day.date.gregorian.date.split("-").map(Number);
@@ -878,9 +878,7 @@ async function applyReminders(){
   await LN.createChannel(CH_DEF).catch(() => {});
   const perm = await LN.requestPermissions();
   if(perm.display !== "granted") throw new Error("denied");
-  const pend = await LN.getPending();
-  if(pend.notifications.length) await LN.cancel({notifications: pend.notifications});
-  const list = []; let fallback = false;
+  const list = []; let fallback = false, netFail = false;
   const daily = (k, id, title, body) => { if(rem[k].on){ const [h, mi] = rem[k].t.split(":").map(Number); list.push({id, title, body, schedule: {on: {hour: h, minute: mi}, repeats: true, allowWhileIdle: true}}); } };
   daily("m", 1, "أذكار الصباح", "حان وقت أذكار الصباح ☀️");
   daily("e", 2, "أذكار المساء", "حان وقت أذكار المساء 🌙");
@@ -893,10 +891,23 @@ async function applyReminders(){
   if(rem.kf.on) list.push({id: 5, title: "يوم الجمعة", body: "اقرأ سورة الكهف وأكثر من الصلاة على النبي ﷺ", schedule: {on: {weekday: 6, hour: 9, minute: 0}, repeats: true, allowWhileIdle: true}});
   if(rem.p.on || rem.wd.on || rem.ad.on){
     const pos = await getPos(); fallback = !!pos.fallback;
-    const days = await calendarDays(pos);
-    if(rem.p.on) list.push(...prayerNotifications(days));
-    if(rem.ad.on){ await ensureAdhanChannel(rem.ad.who); await ensureAdhanChannel(adhanFor("Dhuhr")); list.push(...adhanNotifications(days)); }
-    if(rem.wd.on) list.push(...occasionNotifications(days));
+    let days = null;
+    try{
+      days = await calendarDays(pos);
+      store.set("calCache", days.map(d => ({date: {gregorian: {date: d.date.gregorian.date}, hijri: {day: d.date.hijri.day, month: {number: d.date.hijri.month.number}}}, timings: {Fajr: d.timings.Fajr, Dhuhr: d.timings.Dhuhr, Asr: d.timings.Asr, Maghrib: d.timings.Maghrib, Isha: d.timings.Isha}})));
+    }catch(e){
+      days = store.get("calCache", null);   // بدون إنترنت: نستخدم آخر مواقيت محفوظة
+      if(!days) netFail = true;
+    }
+    if(days){
+      if(rem.p.on) list.push(...prayerNotifications(days));
+      if(rem.ad.on){ await ensureAdhanChannel(rem.ad.who); await ensureAdhanChannel(adhanFor("Dhuhr")); list.push(...adhanNotifications(days)); }
+      if(rem.wd.on) list.push(...occasionNotifications(days));
+    }
+  }
+  if(!netFail){
+    const pend = await LN.getPending();
+    if(pend.notifications.length) await LN.cancel({notifications: pend.notifications});
   }
   list.forEach(n => { if(!n.channelId) n.channelId = CH; n.smallIcon = "ic_stat_icon"; });
   if(list.length) await LN.schedule({notifications: list});
@@ -950,7 +961,7 @@ function showReminders(){
   box.appendChild(status);
   const note = document.createElement("p");
   note.style.cssText = "color:var(--mute);font-size:12px;line-height:1.9";
-  note.textContent = "المواقيت تُحسب حسب موقعك بطريقة الهيئة المصرية العامة للمساحة، والتواريخ الهجرية حسابية وقد تختلف يوماً عن الرؤية الفعلية. تُجدَّد التذكيرات تلقائياً كلما فتحت التطبيق، فافتحه مرة كل أسبوع على الأقل.";
+  note.textContent = "المواقيت تُحسب حسب موقعك بطريقة الهيئة المصرية العامة للمساحة، والتواريخ الهجرية حسابية وقد تختلف يوماً عن الرؤية الفعلية. تُجدَّد التذكيرات تلقائياً كلما فتحت التطبيق، فافتحه مرة كل أسبوعين على الأقل، وبحد أقصى مرة كل شهر.";
   box.appendChild(note);
   window.scrollTo(0, 0);
 }
