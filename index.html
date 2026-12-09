@@ -779,6 +779,24 @@ const isNative = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capa
 const getLN = () => window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.LocalNotifications;
 const PRAYER_AR = {Fajr:"الفجر", Dhuhr:"الظهر", Asr:"العصر", Maghrib:"المغرب", Isha:"العشاء"};
 const saveRem = () => store.set("rem", rem);
+const CH = "reminders";
+const CH_DEF = {id: CH, name: "التذكيرات", description: "تذكيرات الأذكار والصلاة والصيام", importance: 4, visibility: 1, vibration: true};
+async function initNotifications(){
+  const LN = getLN(); if(!LN) return;
+  try{
+    await LN.createChannel(CH_DEF);
+    const p = await LN.checkPermissions();
+    if(p.display !== "granted") await LN.requestPermissions();
+  }catch(e){}
+}
+async function testNotification(){
+  const LN = getLN(); if(!LN) return "no-plugin";
+  await LN.createChannel(CH_DEF).catch(() => {});
+  const perm = await LN.requestPermissions();
+  if(perm.display !== "granted") return "denied";
+  await LN.schedule({notifications: [{id: 9, title: "اختبار الإشعارات", body: "الإشعارات تعمل بنجاح ✅", channelId: CH, schedule: {at: new Date(Date.now() + 3000), allowWhileIdle: true}}]});
+  return "ok";
+}
 
 function getPos(){
   return new Promise(res => {
@@ -833,6 +851,7 @@ function occasionNotifications(days){
 async function applyReminders(){
   const LN = getLN();
   if(!LN) throw new Error("no-plugin");
+  await LN.createChannel(CH_DEF).catch(() => {});
   const perm = await LN.requestPermissions();
   if(perm.display !== "granted") throw new Error("denied");
   const pend = await LN.getPending();
@@ -854,6 +873,7 @@ async function applyReminders(){
     if(rem.p.on) list.push(...prayerNotifications(days));
     if(rem.wd.on) list.push(...occasionNotifications(days));
   }
+  list.forEach(n => n.channelId = CH);
   if(list.length) await LN.schedule({notifications: list});
   return {count: list.length, fallback};
 }
@@ -898,6 +918,13 @@ function showReminders(){
   card("📿 صيام الاثنين والخميس (تذكير مساء اليوم السابق)", "fm", false);
   card("🌕 الأيام البيض وعرفة وعاشوراء ورمضان", "wd", false);
   card("🕋 الجمعة: سورة الكهف والصلاة على النبي ﷺ", "kf", false);
+  const tb = document.createElement("button"); tb.className = "cat"; tb.style.fontSize = "17px";
+  tb.textContent = "🔔 إرسال إشعار تجريبي الآن";
+  tb.onclick = async () => {
+    const r = await testNotification().catch(() => "error");
+    status.textContent = r === "ok" ? "سيصلك إشعار بعد ثوانٍ. لو لم يصل، افتح إعدادات الهاتف ← التطبيقات ← القرآن الكريم ← الإشعارات وفعّلها." : r === "denied" ? "صلاحية الإشعارات مرفوضة. افتح إعدادات الهاتف ← التطبيقات ← القرآن الكريم ← الإشعارات وفعّلها." : "تعذّر إرسال الإشعار.";
+  };
+  box.appendChild(tb);
   box.appendChild(status);
   const note = document.createElement("p");
   note.style.cssText = "color:var(--mute);font-size:12px;line-height:1.9";
@@ -907,6 +934,7 @@ function showReminders(){
 }
 PRAYER.push({name:"🔔 التذكيرات والإشعارات", custom:true});
 ADHKAR.push({name:"🔔 التذكيرات والإشعارات", custom:true});
+if(isNative()) setTimeout(initNotifications, 1500);
 if(isNative() && Object.keys(REM_DEF).some(k => rem[k] && rem[k].on)) applyReminders().catch(() => {});
 
 
