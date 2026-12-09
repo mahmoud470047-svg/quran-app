@@ -776,7 +776,13 @@ applyCfg();
 const REM_DEF = {m:{on:false, t:"06:00"}, e:{on:false, t:"17:30"}, p:{on:false}, fm:{on:false}, wd:{on:false}, kf:{on:false}, dh:{on:false, t:"09:00"}, wt:{on:false, t:"22:30"}, pos:null};
 let rem = Object.assign({}, REM_DEF, store.get("rem", {}));
 const isNative = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
-const getLN = () => window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.LocalNotifications;
+let _ln = null;
+const getLN = () => {
+  if(_ln) return _ln;
+  const C = window.Capacitor; if(!C) return null;
+  try{ _ln = (C.Plugins && C.Plugins.LocalNotifications) || (C.registerPlugin && C.registerPlugin("LocalNotifications")); }catch(e){}
+  return _ln;
+};
 const PRAYER_AR = {Fajr:"الفجر", Dhuhr:"الظهر", Asr:"العصر", Maghrib:"المغرب", Isha:"العشاء"};
 const saveRem = () => store.set("rem", rem);
 const CH = "reminders";
@@ -921,8 +927,8 @@ function showReminders(){
   const tb = document.createElement("button"); tb.className = "cat"; tb.style.fontSize = "17px";
   tb.textContent = "🔔 إرسال إشعار تجريبي الآن";
   tb.onclick = async () => {
-    const r = await testNotification().catch(() => "error");
-    status.textContent = r === "ok" ? "سيصلك إشعار بعد ثوانٍ. لو لم يصل، افتح إعدادات الهاتف ← التطبيقات ← القرآن الكريم ← الإشعارات وفعّلها." : r === "denied" ? "صلاحية الإشعارات مرفوضة. افتح إعدادات الهاتف ← التطبيقات ← القرآن الكريم ← الإشعارات وفعّلها." : "تعذّر إرسال الإشعار.";
+    const r = await testNotification().catch(e => "error:" + ((e && (e.message || e.errorMessage || e.code)) || e));
+    status.textContent = r === "no-plugin" ? "إضافة الإشعارات غير موجودة داخل هذا التطبيق. لازم تبني APK جديد من GitHub (بعد رفع package.json وتعديل ملف البناء) وتثبّته." : r.startsWith("error:") ? "تعذّر الإرسال. السبب: " + r.slice(6) : r === "ok" ? "سيصلك إشعار بعد ثوانٍ. لو لم يصل، افتح إعدادات الهاتف ← التطبيقات ← القرآن الكريم ← الإشعارات وفعّلها." : r === "denied" ? "صلاحية الإشعارات مرفوضة. افتح إعدادات الهاتف ← التطبيقات ← القرآن الكريم ← الإشعارات وفعّلها." : "تعذّر إرسال الإشعار.";
   };
   box.appendChild(tb);
   box.appendChild(status);
