@@ -35,6 +35,7 @@ button{font-family:inherit;color:inherit;background:var(--card);border:1px solid
 .res .m{color:var(--gold);font-size:13px;margin-bottom:2px}
 .res .tx{font-family:Amiri,serif;font-size:21px;line-height:2}
 .ayah.found{background:var(--sel)}
+.surahbar{display:block;width:calc(100% - 16px);margin:8px;padding:12px;font-family:Amiri,serif;font-size:26px;text-align:center;color:var(--gold);border:1px solid var(--line);border-radius:12px;background:var(--panel,var(--card))}
 #reader,#adhkar{display:none}
 #adhkar{padding:8px 14px 40px}
 .cat{display:block;width:100%;text-align:right;padding:16px;margin-bottom:10px;font-size:17px;font-family:Amiri,serif;font-size:21px}
@@ -82,6 +83,7 @@ button{font-family:inherit;color:inherit;background:var(--card);border:1px solid
 
 <div id="home" class="list">
   <div id="sbar"><input id="q" type="search" placeholder="البحث عن الآيات" autocomplete="off" enterkeyhint="search"></div>
+  <div id="offlineBox" class="dk" style="margin-top:6px"></div>
   <div id="results" style="display:none"></div>
   <div id="surahList"></div>
 </div>
@@ -90,6 +92,7 @@ button{font-family:inherit;color:inherit;background:var(--card);border:1px solid
 <div id="toast"></div>
 
 <div id="reader">
+  <button id="surahBar" class="surahbar"><span id="surahBarName"></span> ▾</button>
   <div id="basmala" class="basmala"></div>
   <div id="ayat" class="ayat"></div>
 </div>
@@ -117,7 +120,19 @@ const RECITERS = [
   {id:"ar.mahermuaiqly", name:"ماهر المعيقلي"},
   {id:"ar.abdurrahmaansudais", name:"عبد الرحمن السديس"},
   {id:"ar.shaatree", name:"أبو بكر الشاطري"},
-  {id:"ar.ahmedajamy", name:"أحمد العجمي"}
+  {id:"ar.ahmedajamy", name:"أحمد العجمي"},
+  {id:"ev:jaber", name:"علي جابر", ev:["Ali_Jaber_64kbps"]},
+  {id:"ev:dosari", name:"ياسر الدوسري", ev:["Yasser_Ad-Dussary_128kbps"]},
+  {id:"ev:shuraim", name:"سعود الشريم", ev:["Saood_ash-Shuraym_128kbps","Saood%20bin%20Ibraaheem%20Ash-Shuraym_128kbps"]},
+  {id:"ev:ghamdi", name:"سعد الغامدي", ev:["Ghamadi_40kbps"]},
+  {id:"ev:basfar", name:"عبد الله بصفر", ev:["Abdullah_Basfar_192kbps"]},
+  {id:"ev:rifai", name:"هاني الرفاعي", ev:["Hani_Rifai_192kbps"]},
+  {id:"ev:ayyoub", name:"محمد أيوب", ev:["Muhammad_Ayyoub_128kbps"]},
+  {id:"ev:budair", name:"صلاح البدير", ev:["Salah_Al_Budair_128kbps"]},
+  {id:"ev:jibreel", name:"محمد جبريل", ev:["Muhammad_Jibreel_128kbps"]},
+  {id:"ev:qatami", name:"ناصر القطامي", ev:["Nasser_Alqatami_128kbps"]},
+  {id:"ev:basit_mujawwad", name:"عبد الباسط عبد الصمد (مجوّد)", ev:["Abdul_Basit_Mujawwad_128kbps"]},
+  {id:"ev:minshawi_mujawwad", name:"المنشاوي (مجوّد)", ev:["Minshawy_Mujawwad_192kbps"]}
 ];
 
 // ===== التخزين (آمن لو المتصفح مانع) =====
@@ -144,8 +159,8 @@ async function loadSurahs(){
   const home = $("surahList");
   home.innerHTML = '<p style="color:var(--mute)">جاري التحميل…</p>';
   try{
-    const r = await fetch(API + "/surah");
-    const j = await r.json();
+    const j = await cachedJSON(API + "/surah");
+    SURAHS = j.data;
     home.innerHTML = "";
     j.data.forEach(s => {
       const d = document.createElement("div");
@@ -172,9 +187,8 @@ async function openSurah(n, focusAyah){
   $("ayat").innerHTML = '<p style="color:var(--mute);font-size:16px;font-family:Cairo">جاري التحميل…</p>';
   $("basmala").textContent = "";
   try{
-    const r = await fetch(`${API}/surah/${n}/quran-uthmani`);
-    const j = await r.json();
-    const d = j.data;
+    const j = await cachedJSON(`${API}/quran/quran-uthmani`);
+    const d = j.data.surahs[n - 1];
     surah = {
       number: d.number, name: d.name,
       ayahs: d.ayahs.map(a => {
@@ -196,7 +210,7 @@ async function openSurah(n, focusAyah){
     }
     stopIdx = store.get("stop_" + n, null);
     playIdx = -1;
-    $("title").textContent = d.name;
+    $("surahBarName").textContent = d.name;
     $("basmala").textContent = (d.number !== 1 && d.number !== 9) ? "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ" : "";
     renderAyat();
     if(focusAyah){
@@ -299,18 +313,34 @@ function openAyahSheet(i){
 
 
 // ===== التشغيل =====
-let cand = [], ci = 0;
-function loadCand(){
+let cand = [], ci = 0, blobUrl = null;
+const pad3 = n => String(n).padStart(3, "0");
+const curRec = () => RECITERS.find(r => r.id === reciter) || RECITERS[0];
+function audioCands(R, a){
+  if(R.ev) return R.ev.map(f => `https://everyayah.com/data/${f}/${pad3(surah.number)}${pad3(a.n)}.mp3`);
+  return [128, 64, 192, 32].map(b => `https://cdn.islamic.network/quran/audio/${b}/${R.id}/${a.g}.mp3`);
+}
+async function cachedAudio(list){
+  try{
+    const c = await caches.open("quran-audio");
+    for(const u of list){ const h = await c.match(u); if(h) return URL.createObjectURL(await h.blob()); }
+  }catch(e){}
+  return null;
+}
+async function loadCand(first){
+  if(blobUrl){ URL.revokeObjectURL(blobUrl); blobUrl = null; }
+  if(first){
+    const b = await cachedAudio(cand);
+    if(b){ blobUrl = b; audio.src = b; audio.play().catch(() => {}); return; }
+  }
   audio.src = cand[ci];
   audio.play().catch(e => { if(e && e.name === "NotAllowedError") $("info").textContent = "اضغط ▶ للتشغيل"; });
 }
 function playFrom(i){
   playIdx = i;
-  const a = surah.ayahs[i];
-  // بعض القراء متاحون بجودات مختلفة، فنجرّب أكثر من رابط
-  cand = [128, 64, 192, 32].map(b => `https://cdn.islamic.network/quran/audio/${b}/${reciter}/${a.g}.mp3`);
+  cand = audioCands(curRec(), surah.ayahs[i]);
   ci = 0;
-  loadCand();
+  loadCand(true);
   highlight(i);
   updateBar();
 }
@@ -336,7 +366,7 @@ audio.addEventListener("error", async () => {
   if(playIdx < 0) return;
   ci++;
   if(ci < cand.length){ loadCand(); return; }
-  if(ci === cand.length){
+  if(ci === cand.length && !curRec().ev){
     try{
       const j = await (await fetch(`${API}/ayah/${surah.ayahs[playIdx].g}/${reciter}`)).json();
       const d = j.data || {};
@@ -554,7 +584,7 @@ function showCats(){
     curList.filter(c => !q || c.name.includes(q)).forEach(c => {
       const b = document.createElement("button");
       b.className = "cat"; b.textContent = c.name;
-      b.onclick = () => showItems(c);
+      b.onclick = () => c.custom ? showReminders() : showItems(c);
       wrap.appendChild(b);
     });
   };
@@ -572,8 +602,7 @@ async function showRemote(){
   box.insertAdjacentHTML("afterbegin", '<p id="ld" style="color:var(--mute)">جاري تحميل الأبواب…</p>');
   let data = null;
   try{
-    data = await (await fetch(HISN_URL)).json();
-    store.set("hisn", data);
+    data = await cachedJSON(HISN_URL);
   }catch(e){
     data = store.get("hisn", null);
   }
@@ -632,8 +661,8 @@ function loadQuranIndex(){
   if(qItems) return Promise.resolve(qItems);
   if(!qLoading) qLoading = (async () => {
     const [c, u] = await Promise.all([
-      fetch(API + "/quran/quran-simple-clean").then(r => r.json()),
-      fetch(API + "/quran/quran-uthmani").then(r => r.json())
+      cachedJSON(API + "/quran/quran-simple-clean"),
+      cachedJSON(API + "/quran/quran-uthmani")
     ]);
     const out = [];
     c.data.surahs.forEach((sr, si) => {
@@ -700,9 +729,7 @@ function saveCfg(){ store.set("cfg", cfg); applyCfg(); }
 async function fetchMadinah(n){
   const out = {}; let page = 1;
   while(page){
-    const r = await fetch(`https://api.quran.com/api/v4/verses/by_chapter/${n}?words=true&word_fields=text_qpc_hafs&per_page=50&page=${page}`);
-    if(!r.ok) throw new Error("http " + r.status);
-    const j = await r.json();
+    const j = await cachedJSON(`https://api.quran.com/api/v4/verses/by_chapter/${n}?words=true&word_fields=text_qpc_hafs&per_page=50&page=${page}`);
     j.verses.forEach(v => {
       out[v.verse_number] = v.words.filter(w => w.char_type_name === "word").map(w => w.text_qpc_hafs).join(" ");
     });
@@ -734,12 +761,229 @@ function openSettings(){
   l.appendChild(row);
   sec("أرقام الآيات");
   btn(cfg.nums ? "ظاهرة ✓" : "مخفية", false, () => { cfg.nums = !cfg.nums; saveCfg(); openSettings(); });
+  sec("الصوت بدون إنترنت");
+  btn("⬇️ تحميل صوت هذه السورة بصوت القارئ الحالي", false, () => { closeSheet(); downloadSurahAudio(); });
   sec("القارئ");
   btn(recName(reciter), false, () => { closeSheet(); buildSheet("اختر القارئ", id => { reciter = id; store.set("reciter", id); }, reciter); });
+  const cr = document.createElement("div"); cr.style.cssText = "color:var(--mute);font-size:11px;margin-top:14px;line-height:1.8"; cr.textContent = "مصادر التلاوات: everyayah.com و islamic.network. النص: alquran.cloud."; l.appendChild(cr);
   openSheet();
 }
 $("gearBtn").onclick = openSettings;
 applyCfg();
+
+
+// ===== التذكيرات والإشعارات (داخل تطبيق الأندرويد فقط) =====
+const REM_DEF = {m:{on:false, t:"06:00"}, e:{on:false, t:"17:30"}, p:{on:false}, fm:{on:false}, wd:{on:false}, kf:{on:false}, dh:{on:false, t:"09:00"}, wt:{on:false, t:"22:30"}, pos:null};
+let rem = Object.assign({}, REM_DEF, store.get("rem", {}));
+const isNative = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+const getLN = () => window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.LocalNotifications;
+const PRAYER_AR = {Fajr:"الفجر", Dhuhr:"الظهر", Asr:"العصر", Maghrib:"المغرب", Isha:"العشاء"};
+const saveRem = () => store.set("rem", rem);
+
+function getPos(){
+  return new Promise(res => {
+    const fb = () => res(rem.pos || {lat:30.0444, lon:31.2357, fallback:true});
+    if(!navigator.geolocation) return fb();
+    navigator.geolocation.getCurrentPosition(
+      p => { rem.pos = {lat:p.coords.latitude, lon:p.coords.longitude}; saveRem(); res(rem.pos); },
+      fb, {timeout:10000, maximumAge:6 * 3600 * 1000});
+  });
+}
+async function calendarDays(pos){
+  const now = new Date(), nx = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const out = [];
+  for(const [y, m] of [[now.getFullYear(), now.getMonth() + 1], [nx.getFullYear(), nx.getMonth() + 1]]){
+    const j = await (await fetch(`https://api.aladhan.com/v1/calendar/${y}/${m}?latitude=${pos.lat}&longitude=${pos.lon}&method=5`)).json();
+    out.push(...j.data);
+  }
+  return out;
+}
+function prayerNotifications(days){
+  const now = new Date(), limit = new Date(now.getTime() + 7 * 86400000);
+  const out = []; let id = 100000;
+  for(const day of days){
+    const [d, mo, yy] = day.date.gregorian.date.split("-").map(Number);
+    for(const k of Object.keys(PRAYER_AR)){
+      const [hh, mm] = day.timings[k].slice(0, 5).split(":").map(Number);
+      const at = new Date(yy, mo - 1, d, hh, mm - 10);
+      if(at > now && at < limit)
+        out.push({id: id++, title: "تذكير بالصلاة", body: `باقي ١٠ دقائق على أذان ${PRAYER_AR[k]}`, schedule: {at, allowWhileIdle: true}});
+    }
+  }
+  return out;
+}
+function occasionNotifications(days){
+  const now = new Date(), limit = new Date(now.getTime() + 21 * 86400000);
+  const out = []; let id = 200000;
+  for(const day of days){
+    const [d, mo, yy] = day.date.gregorian.date.split("-").map(Number);
+    const at = new Date(yy, mo - 1, d, 20, 0);
+    if(at <= now || at >= limit) continue;
+    const hd = Number(day.date.hijri.day), hm = Number(day.date.hijri.month.number);
+    let msg = null;
+    if([12, 13, 14].includes(hd) && hm !== 9 && hm !== 12) msg = `غداً ${toAr(hd + 1)} من الشهر الهجري، من الأيام البيض: يُستحب الصيام`;
+    if(hm === 12 && hd === 8) msg = "غداً يوم عرفة: صيامه لغير الحاج يكفّر سنتين";
+    if(hm === 1 && hd === 8) msg = "غداً تاسوعاء: يُستحب صيامه مع عاشوراء";
+    if(hm === 1 && hd === 9) msg = "غداً يوم عاشوراء: صيامه يكفّر سنة ماضية";
+    if(hm === 8 && hd === 29) msg = "غداً قد يكون أول أيام رمضان، تحرَّ الهلال";
+    if(msg) out.push({id: id++, title: "تذكير بعبادة", body: msg, schedule: {at, allowWhileIdle: true}});
+  }
+  return out;
+}
+async function applyReminders(){
+  const LN = getLN();
+  if(!LN) throw new Error("no-plugin");
+  const perm = await LN.requestPermissions();
+  if(perm.display !== "granted") throw new Error("denied");
+  const pend = await LN.getPending();
+  if(pend.notifications.length) await LN.cancel({notifications: pend.notifications});
+  const list = []; let fallback = false;
+  const daily = (k, id, title, body) => { if(rem[k].on){ const [h, mi] = rem[k].t.split(":").map(Number); list.push({id, title, body, schedule: {on: {hour: h, minute: mi}, repeats: true, allowWhileIdle: true}}); } };
+  daily("m", 1, "أذكار الصباح", "حان وقت أذكار الصباح ☀️");
+  daily("e", 2, "أذكار المساء", "حان وقت أذكار المساء 🌙");
+  daily("dh", 6, "صلاة الضحى", "حان وقت صلاة الضحى، ركعتان فأكثر");
+  daily("wt", 7, "الوتر وقيام الليل", "لا تنسَ صلاة الوتر قبل النوم");
+  if(rem.fm.on){
+    list.push({id: 3, title: "تذكير بالصيام", body: "غداً الاثنين: يُستحب صيامه", schedule: {on: {weekday: 1, hour: 20, minute: 0}, repeats: true, allowWhileIdle: true}});
+    list.push({id: 4, title: "تذكير بالصيام", body: "غداً الخميس: يُستحب صيامه", schedule: {on: {weekday: 4, hour: 20, minute: 0}, repeats: true, allowWhileIdle: true}});
+  }
+  if(rem.kf.on) list.push({id: 5, title: "يوم الجمعة", body: "اقرأ سورة الكهف وأكثر من الصلاة على النبي ﷺ", schedule: {on: {weekday: 6, hour: 9, minute: 0}, repeats: true, allowWhileIdle: true}});
+  if(rem.p.on || rem.wd.on){
+    const pos = await getPos(); fallback = !!pos.fallback;
+    const days = await calendarDays(pos);
+    if(rem.p.on) list.push(...prayerNotifications(days));
+    if(rem.wd.on) list.push(...occasionNotifications(days));
+  }
+  if(list.length) await LN.schedule({notifications: list});
+  return {count: list.length, fallback};
+}
+function showReminders(){
+  adhkarInItems = true;
+  $("title").textContent = "التذكيرات";
+  const box = $("adhkar"); box.innerHTML = "";
+  if(!isNative()){
+    box.innerHTML = '<p style="line-height:2">التذكيرات والإشعارات تعمل داخل تطبيق الأندرويد فقط، وليس من المتصفح.</p>';
+    return;
+  }
+  const status = document.createElement("p");
+  status.style.cssText = "color:var(--mute);font-size:14px;line-height:1.9";
+  const run = async () => {
+    saveRem(); status.textContent = "جاري ضبط التذكيرات…";
+    try{
+      const r = await applyReminders();
+      status.textContent = r.count ? `تم ضبط ${toAr(r.count)} تذكير.` + (r.fallback ? " تعذّر تحديد موقعك فاستُخدم توقيت القاهرة، فعّل صلاحية الموقع للتطبيق." : "") : "كل التذكيرات متوقفة.";
+    }catch(e){
+      status.textContent = e.message === "denied" ? "لم تُمنح صلاحية الإشعارات. فعّلها من إعدادات التطبيق في الهاتف." : "تعذّر ضبط التذكيرات. المواقيت والمناسبات تحتاج إنترنت وقت الضبط فقط.";
+    }
+  };
+  const card = (label, k, hasTime) => {
+    const d = document.createElement("div"); d.className = "dk";
+    d.innerHTML = `<div class="dt" style="font-size:19px">${label}</div>`;
+    const b = document.createElement("button"); b.className = "cnt";
+    b.textContent = rem[k].on ? "مفعّل ✓" : "متوقف";
+    b.onclick = async () => { rem[k].on = !rem[k].on; b.textContent = rem[k].on ? "مفعّل ✓" : "متوقف"; await run(); };
+    d.appendChild(b);
+    if(hasTime){
+      const t = document.createElement("input"); t.type = "time"; t.value = rem[k].t; t.className = "srch"; t.style.marginTop = "10px";
+      t.onchange = () => { if(t.value){ rem[k].t = t.value; run(); } };
+      d.appendChild(t);
+    }
+    box.appendChild(d);
+  };
+  card("☀️ أذكار الصباح (كل يوم)", "m", true);
+  card("🌙 أذكار المساء (كل يوم)", "e", true);
+  card("🕌 قبل كل صلاة بـ ١٠ دقائق", "p", false);
+  card("🌤️ صلاة الضحى (كل يوم)", "dh", true);
+  card("🌌 الوتر وقيام الليل (كل يوم)", "wt", true);
+  card("📿 صيام الاثنين والخميس (تذكير مساء اليوم السابق)", "fm", false);
+  card("🌕 الأيام البيض وعرفة وعاشوراء ورمضان", "wd", false);
+  card("🕋 الجمعة: سورة الكهف والصلاة على النبي ﷺ", "kf", false);
+  box.appendChild(status);
+  const note = document.createElement("p");
+  note.style.cssText = "color:var(--mute);font-size:12px;line-height:1.9";
+  note.textContent = "المواقيت تُحسب حسب موقعك بطريقة الهيئة المصرية العامة للمساحة، والتواريخ الهجرية حسابية وقد تختلف يوماً عن الرؤية الفعلية. تُجدَّد التذكيرات تلقائياً كلما فتحت التطبيق، فافتحه مرة كل أسبوع على الأقل.";
+  box.appendChild(note);
+  window.scrollTo(0, 0);
+}
+PRAYER.push({name:"🔔 التذكيرات والإشعارات", custom:true});
+ADHKAR.push({name:"🔔 التذكيرات والإشعارات", custom:true});
+if(isNative() && Object.keys(REM_DEF).some(k => rem[k] && rem[k].on)) applyReminders().catch(() => {});
+
+
+// ===== العمل بدون إنترنت =====
+async function cachedJSON(url){
+  let c = null;
+  try{ c = await caches.open("quran-data"); }catch(e){}
+  if(c){ const hit = await c.match(url); if(hit) return hit.json(); }
+  const r = await fetch(url);
+  if(!r.ok) throw new Error("http " + r.status);
+  if(c){ try{ await c.put(url, r.clone()); }catch(e){} }
+  return r.json();
+}
+let SURAHS = [];
+async function downloadOffline(){
+  const box = $("offlineBox");
+  const steps = [["قائمة السور", API + "/surah"], ["نص المصحف", API + "/quran/quran-uthmani"], ["نص البحث", API + "/quran/quran-simple-clean"], ["الأذكار", HISN_URL]];
+  try{
+    for(let i = 0; i < steps.length; i++){
+      box.querySelector(".st").textContent = `جاري تحميل ${steps[i][0]} (${toAr(i + 1)}/${toAr(steps.length)})…`;
+      await cachedJSON(steps[i][1]);
+    }
+    store.set("offlineReady", true);
+  }catch(e){
+    box.querySelector(".st").textContent = "تعذّر التحميل. تأكد من الإنترنت وحاول مرة أخرى.";
+    return;
+  }
+  renderOffline();
+}
+function renderOffline(){
+  const box = $("offlineBox"); if(!box) return;
+  const ready = store.get("offlineReady", false);
+  box.innerHTML = ready
+    ? '<div class="st" style="font-size:14px">✅ المصحف والبحث والأذكار تعمل بدون إنترنت.</div>'
+    : '<div class="st" style="font-size:14px;line-height:1.9">لتشغيل المصحف والبحث والأذكار بدون إنترنت، حمّلها مرة واحدة (حوالي ٤ ميجا).</div><button class="cnt" id="dlOff">⬇️ تحميل للاستخدام بدون إنترنت</button>';
+  const b = $("dlOff"); if(b) b.onclick = downloadOffline;
+}
+let dlBusy = false;
+async function downloadSurahAudio(){
+  if(!surah || dlBusy) return;
+  dlBusy = true;
+  const R = curRec();
+  let c;
+  try{ c = await caches.open("quran-audio"); }catch(e){ toast("التخزين غير مدعوم هنا"); dlBusy = false; return; }
+  let done = 0, fail = 0; const total = surah.ayahs.length;
+  for(const a of surah.ayahs){
+    const list = audioCands(R, a);
+    let ok = false;
+    for(const u of list){ if(await c.match(u)){ ok = true; break; } }
+    for(const u of list){
+      if(ok) break;
+      try{ const r = await fetch(u, {mode:"cors"}); if(r.ok){ await c.put(u, r); ok = true; } }catch(e){}
+    }
+    if(!ok) fail++;
+    done++; toast(`جاري تحميل الصوت ${toAr(done)} / ${toAr(total)}`);
+  }
+  dlBusy = false;
+  toast(fail ? `انتهى، وتعذّر تحميل ${toAr(fail)} آية` : "تم تحميل صوت السورة ✓");
+}
+async function openSurahPicker(){
+  if(!SURAHS.length){
+    try{ SURAHS = (await cachedJSON(API + "/surah")).data; }catch(e){ toast("تعذّر تحميل قائمة السور"); return; }
+  }
+  $("sheetTitle").textContent = "اختر السورة";
+  const l = $("sheetList"); l.innerHTML = "";
+  SURAHS.forEach(s => {
+    const b = document.createElement("button");
+    b.className = "rc" + (surah && surah.number === s.number ? " on" : "");
+    b.textContent = `${toAr(s.number)}. ${s.name}`;
+    b.onclick = () => { closeSheet(); stopAll(); openSurah(s.number); };
+    l.appendChild(b);
+  });
+  openSheet();
+  const on = l.querySelector(".on"); if(on) on.scrollIntoView({block:"center"});
+}
+$("surahBar").onclick = openSurahPicker;
+renderOffline();
 
 // ===== الوضع الليلي / النهاري =====
 const THEMES = ["dark", "light", "black", "white"];
