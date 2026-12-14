@@ -45,6 +45,10 @@ button{font-family:inherit;color:inherit;background:var(--card);border:1px solid
 .dk .dt{font-family:Amiri,serif;font-size:22px;line-height:2.1}
 .srch{width:100%;padding:12px;margin-bottom:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font-family:inherit;font-size:15px}
 .cat.big{border-color:var(--gold);color:var(--gold)}
+.tcard{background:var(--panel,var(--card));background-color:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;text-align:center}
+.trow{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;font-size:18px}
+.trow.on{border-color:var(--gold);background:var(--sel)}
+.trow b{font-variant-numeric:tabular-nums}
 .fig{display:block;width:100%;max-width:230px;height:auto;margin:0 auto 10px;color:var(--gold)}
 .dk .nt{font-size:14px;line-height:1.9;color:var(--mute);margin-bottom:6px;white-space:pre-line}
 .dk .cnt{margin-top:10px;width:100%;font-size:15px}
@@ -586,7 +590,7 @@ function showCats(){
     curList.filter(c => !q || c.name.includes(q)).forEach(c => {
       const b = document.createElement("button");
       b.className = "cat"; b.textContent = c.name;
-      b.onclick = () => c.custom === "qibla" ? showQibla() : c.custom ? showReminders() : showItems(c);
+      b.onclick = () => c.custom === "times" ? showTimes() : c.custom === "qibla" ? showQibla() : c.custom ? showReminders() : showItems(c);
       wrap.appendChild(b);
     });
   };
@@ -897,7 +901,7 @@ async function applyReminders(){
     let days = null;
     try{
       days = await calendarDays(pos);
-      store.set("calCache", days.map(d => ({date: {gregorian: {date: d.date.gregorian.date}, hijri: {day: d.date.hijri.day, month: {number: d.date.hijri.month.number}}}, timings: {Fajr: d.timings.Fajr, Dhuhr: d.timings.Dhuhr, Asr: d.timings.Asr, Maghrib: d.timings.Maghrib, Isha: d.timings.Isha}})));
+      store.set("calCache", slimDays(days));
     }catch(e){
       days = store.get("calCache", null);   // بدون إنترنت: نستخدم آخر مواقيت محفوظة
       if(!days) netFail = true;
@@ -1059,6 +1063,68 @@ async function openSurahPicker(){
 $("surahBar").onclick = openSurahPicker;
 renderOffline();
 
+
+
+// ===== مواقيت الصلاة =====
+const slimDays = days => days.map(d => ({date: {gregorian: {date: d.date.gregorian.date}, hijri: {day: d.date.hijri.day, year: d.date.hijri.year, month: {number: d.date.hijri.month.number, ar: d.date.hijri.month.ar}, weekday: {ar: d.date.hijri.weekday && d.date.hijri.weekday.ar}}}, timings: {Fajr: d.timings.Fajr, Sunrise: d.timings.Sunrise, Dhuhr: d.timings.Dhuhr, Asr: d.timings.Asr, Maghrib: d.timings.Maghrib, Isha: d.timings.Isha}}));
+const PT_NAMES = [["Fajr","الفجر"], ["Sunrise","الشروق"], ["Dhuhr","الظهر"], ["Asr","العصر"], ["Maghrib","المغرب"], ["Isha","العشاء"]];
+const dayKey = d => `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}`;
+const fmt12 = (h, m) => `${toAr(h % 12 || 12)}:${toAr(String(m).padStart(2, "0"))} ${h >= 12 ? "م" : "ص"}`;
+async function loadDays(){
+  const key = dayKey(new Date());
+  let days = store.get("calCache", null);
+  if(days && days.some(d => d.date.gregorian.date === key && d.timings.Sunrise)) return {days, fallback:false};
+  const pos = await getPos();
+  const fresh = await calendarDays(pos);
+  days = slimDays(fresh);
+  store.set("calCache", days);
+  return {days, fallback: !!pos.fallback};
+}
+const toDate = (dateStr, t) => { const [d, m, y] = dateStr.split("-").map(Number); const [hh, mm] = t.slice(0, 5).split(":").map(Number); return new Date(y, m - 1, d, hh, mm); };
+async function showTimes(){
+  stopQibla();
+  adhkarInItems = true;
+  $("title").textContent = "مواقيت الصلاة";
+  const box = $("adhkar");
+  box.innerHTML = '<p style="color:var(--mute)">جاري تحميل المواقيت…</p>';
+  let info;
+  try{ info = await loadDays(); }
+  catch(e){ box.innerHTML = '<p style="line-height:2">تعذّر تحميل المواقيت. تحتاج إنترنت مرة واحدة على الأقل لتحميلها.</p>'; return; }
+  const days = info.days, now0 = new Date();
+  const today = days.find(d => d.date.gregorian.date === dayKey(now0));
+  if(!today){ box.innerHTML = '<p>لا توجد مواقيت لهذا اليوم.</p>'; return; }
+  const h = today.date.hijri;
+  const rows = PT_NAMES.map(([k, ar]) => {
+    const [hh, mm] = today.timings[k].slice(0, 5).split(":").map(Number);
+    return `<div class="trow" data-k="${k}"><span>${ar}</span><b>${fmt12(hh, mm)}</b></div>`;
+  }).join("");
+  box.innerHTML = `<div class="tcard">
+    <div style="color:var(--gold);font-size:14px">${h.weekday && h.weekday.ar ? h.weekday.ar + " · " : ""}${toAr(h.day)} ${h.month.ar} ${toAr(h.year)} هـ</div>
+    <div id="nextP" style="font-size:20px;margin:10px 0 14px;line-height:1.8"></div>
+    ${rows}
+    <p style="color:var(--mute);font-size:12px;line-height:1.9;margin:12px 0 0">حسب موقعك بطريقة الهيئة المصرية العامة للمساحة.${info.fallback ? " (تعذّر تحديد موقعك فاستُخدمت القاهرة.)" : ""}</p></div>`;
+  const tick = () => {
+    const now = new Date();
+    let next = null, nk = null;
+    for(const [k] of PT_NAMES){ if(k === "Sunrise") continue; const t = toDate(today.date.gregorian.date, today.timings[k]); if(t > now){ next = t; nk = k; break; } }
+    if(!next){
+      const tm = new Date(now.getTime() + 86400000);
+      const nd = days.find(d => d.date.gregorian.date === dayKey(tm));
+      next = nd ? toDate(nd.date.gregorian.date, nd.timings.Fajr) : new Date(toDate(today.date.gregorian.date, today.timings.Fajr).getTime() + 86400000);
+      nk = "Fajr";
+    }
+    const diff = Math.max(0, Math.floor((next - now) / 1000));
+    const hh = Math.floor(diff / 3600), mm = Math.floor(diff % 3600 / 60), ss = diff % 60;
+    const el = $("nextP"); if(!el) return;
+    el.innerHTML = `الصلاة القادمة: <b style="color:var(--gold)">${PT_NAMES.find(x => x[0] === nk)[1]}</b><br><span style="font-size:26px;font-variant-numeric:tabular-nums">${toAr(String(hh).padStart(2, "0"))}:${toAr(String(mm).padStart(2, "0"))}:${toAr(String(ss).padStart(2, "0"))}</span>`;
+    box.querySelectorAll(".trow").forEach(r => r.classList.toggle("on", r.dataset.k === nk));
+  };
+  tick();
+  const iv = setInterval(tick, 1000);
+  qOff = () => clearInterval(iv);
+  window.scrollTo(0, 0);
+}
+PRAYER.unshift({name:"🕐 مواقيت الصلاة", custom:"times"});
 
 // ===== القبلة =====
 let qOff = null;
