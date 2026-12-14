@@ -37,7 +37,35 @@ jobs:
       - name: Add permissions
         run: |
           M=android/app/src/main/AndroidManifest.xml
-          sed -i 's#</manifest>#<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/></manifest>#' $M
+          sed -i 's#</manifest>#<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.USE_EXACT_ALARM"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/></manifest>#' $M
+
+      - name: Notification icon and adhan sounds
+        run: |
+          python3 -m pip install pillow
+          python3 - <<'PYEOF'
+          from PIL import Image, ImageDraw
+          import math, os
+          sizes = {"mdpi": 24, "hdpi": 36, "xhdpi": 48, "xxhdpi": 72, "xxxhdpi": 96}
+          for d, s in sizes.items():
+              S = s * 8
+              im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+              dr = ImageDraw.Draw(im)
+              dr.ellipse((S*0.10, S*0.10, S*0.90, S*0.90), fill=(255, 255, 255, 255))
+              dr.ellipse((S*0.32, S*0.02, S*1.02, S*0.72), fill=(0, 0, 0, 0))
+              cx, cy, R, r = S*0.70, S*0.36, S*0.17, S*0.06
+              pts = []
+              for i in range(8):
+                  a = math.pi / 4 * i - math.pi / 2
+                  rad = R if i % 2 == 0 else r
+                  pts.append((cx + rad * math.cos(a), cy + rad * math.sin(a)))
+              dr.polygon(pts, fill=(255, 255, 255, 255))
+              out = im.resize((s, s), Image.LANCZOS)
+              p = "android/app/src/main/res/drawable-" + d
+              os.makedirs(p, exist_ok=True)
+              out.save(p + "/ic_stat_icon.png")
+          PYEOF
+          mkdir -p android/app/src/main/res/raw
+          cp adhan_*.mp3 android/app/src/main/res/raw/ || true
 
       - name: Generate Capacitor assets
         run: |
