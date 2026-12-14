@@ -5,5 +5,11 @@
   "bundledWebRuntime": false,
   "server": {
     "url": "https://mahmoud470047-svg.github.io/quran-app/"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_icon",
+      "iconColor": "#D9B45A"
+    }
   }
 }
