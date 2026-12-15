@@ -805,11 +805,18 @@ async function ensureAdhanChannel(who){
   const LN = getLN(); if(!LN) return;
   try{ await LN.createChannel({id: "adhan2_" + who, name: "الأذان", description: "الأذان عند دخول وقت الصلاة", importance: 5, visibility: 1, vibration: true, sound: "adhan_" + who + ".mp3"}); }catch(e){}
 }
+async function ensureSoonChannels(){
+  const LN = getLN(); if(!LN) return;
+  for(const k of Object.keys(PRAYER_AR)){
+    try{ await LN.createChannel({id: "soon2_" + k.toLowerCase(), name: "اقتراب صلاة " + PRAYER_AR[k], description: "تنبيه صوتي قبل الصلاة بعشر دقائق", importance: 5, visibility: 1, vibration: true, sound: "soon_" + k.toLowerCase() + ".mp3"}); }catch(e){}
+  }
+}
 async function initNotifications(){
   const LN = getLN(); if(!LN) return;
   try{
     await LN.createChannel(CH_DEF);
     if(rem.ad && rem.ad.on) await ensureAdhanChannel(rem.ad.who);
+    if(rem.p && rem.p.on) await ensureSoonChannels();
     const p = await LN.checkPermissions();
     if(p.display !== "granted") await LN.requestPermissions();
   }catch(e){}
@@ -842,7 +849,27 @@ function prayerNotifications(days){
       const [hh, mm] = day.timings[k].slice(0, 5).split(":").map(Number);
       const at = new Date(yy, mo - 1, d, hh, mm - 10);
       if(at > now && at < limit)
-        out.push({id: id++, title: "تذكير بالصلاة", body: `باقي ١٠ دقائق على أذان ${PRAYER_AR[k]}`, schedule: {at, allowWhileIdle: true}});
+        out.push({id: id++, title: `اقتربت صلاة ${PRAYER_AR[k]}`, body: "باقي ١٠ دقائق على الأذان، استعدّ للصلاة 🕌", channelId: "soon2_" + k.toLowerCase(), schedule: {at, allowWhileIdle: true}});
+    }
+  }
+  return out;
+}
+let _ad = null;
+const getAD = () => {
+  if(_ad) return _ad;
+  const C = window.Capacitor; if(!C || !C.registerPlugin) return null;
+  try{ _ad = C.registerPlugin("Adhan"); }catch(e){}
+  return _ad;
+};
+function adhanItems(days){
+  const now = new Date(), limit = new Date(now.getTime() + 30 * 86400000);
+  const out = []; let i = 0;
+  for(const day of days){
+    const [d, mo, yy] = day.date.gregorian.date.split("-").map(Number);
+    for(const k of Object.keys(PRAYER_AR)){
+      const [hh, mm] = day.timings[k].slice(0, 5).split(":").map(Number);
+      const at = new Date(yy, mo - 1, d, hh, mm);
+      if(at > now && at < limit) out.push({id: 500000 + (i++), at: at.getTime(), name: PRAYER_AR[k], sound: "adhan_" + adhanFor(k)});
     }
   }
   return out;
@@ -907,11 +934,16 @@ async function applyReminders(){
       if(!days) netFail = true;
     }
     if(days){
-      if(rem.p.on) list.push(...prayerNotifications(days));
-      if(rem.ad.on){ await ensureAdhanChannel(rem.ad.who); await ensureAdhanChannel(adhanFor("Dhuhr")); list.push(...adhanNotifications(days)); }
+      if(rem.p.on){ await ensureSoonChannels(); list.push(...prayerNotifications(days)); }
+      if(rem.ad.on){
+        const AD = getAD(); let native = false;
+        if(AD){ try{ await AD.schedule({items: adhanItems(days)}); native = true; }catch(e){} }
+        if(!native){ await ensureAdhanChannel(rem.ad.who); await ensureAdhanChannel(adhanFor("Dhuhr")); list.push(...adhanNotifications(days)); }
+      }
       if(rem.wd.on) list.push(...occasionNotifications(days));
     }
   }
+  if(!rem.ad.on){ const AD = getAD(); if(AD) AD.cancel().catch(() => {}); }
   if(!netFail){
     const pend = await LN.getPending();
     if(pend.notifications.length) await LN.cancel({notifications: pend.notifications});
@@ -961,6 +993,16 @@ function showReminders(){
   { const last = box.lastChild; const sel = document.createElement("select"); sel.className = "srch"; sel.style.marginTop = "10px";
     ADHAN_LIST.forEach(a => { const o = document.createElement("option"); o.value = a.id; o.textContent = a.name; if(rem.ad.who === a.id) o.selected = true; sel.appendChild(o); });
     sel.onchange = () => { rem.ad.who = sel.value; run(); }; last.appendChild(sel); }
+  const permBox = document.createElement("div"); box.appendChild(permBox);
+  const AD = getAD();
+  if(AD){
+    const addBtn = (t, fn) => { const b = document.createElement("button"); b.className = "cat"; b.style.fontSize = "16px"; b.textContent = t; b.onclick = fn; permBox.appendChild(b); };
+    addBtn("🔊 تجربة الأذان الآن", () => AD.test({sound: "adhan_" + adhanFor("Asr"), name: "العصر"}).catch(() => { status.textContent = "شاشة الأذان غير موجودة في هذه النسخة من التطبيق. ابنِ APK جديد."; }));
+    AD.status().then(st => {
+      if(!st.overlay) addBtn("السماح بظهور شاشة الأذان فوق التطبيقات الأخرى", () => AD.openOverlaySettings());
+      if(st.fullScreen === false) addBtn("السماح بإشعارات ملء الشاشة", () => AD.openFullScreenSettings());
+    }).catch(() => {});
+  }
   card("🌤️ صلاة الضحى (كل يوم)", "dh", true);
   card("🌌 الوتر وقيام الليل (كل يوم)", "wt", true);
   card("📿 صيام الاثنين والخميس (تذكير مساء اليوم السابق)", "fm", false);
