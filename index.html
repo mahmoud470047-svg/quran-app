@@ -780,7 +780,7 @@ applyCfg();
 
 
 // ===== التذكيرات والإشعارات (داخل تطبيق الأندرويد فقط) =====
-const APP_VER = "v15-adhan-native";
+const APP_VER = "v16-adhan-native";
 const REM_DEF = {m:{on:true, t:"06:00"}, e:{on:true, t:"17:30"}, p:{on:true}, ad:{on:true, who:"makkah"}, fm:{on:true}, wd:{on:true}, kf:{on:true}, dh:{on:true, t:"09:00"}, wt:{on:true, t:"22:30"}, pos:null};
 let rem = Object.assign({}, REM_DEF, store.get("rem", {}));
 const isNative = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
@@ -858,8 +858,8 @@ function prayerNotifications(days){
 let _ad = null;
 const getAD = () => {
   if(_ad) return _ad;
-  const C = window.Capacitor; if(!C || !C.registerPlugin) return null;
-  try{ _ad = C.registerPlugin("Adhan"); }catch(e){}
+  const C = window.Capacitor; if(!C) return null;
+  try{ _ad = (C.Plugins && C.Plugins.Adhan) || (C.registerPlugin && C.registerPlugin("Adhan")) || null; }catch(e){}
   return _ad;
 };
 function adhanItems(days){
