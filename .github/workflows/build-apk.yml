@@ -34,12 +34,43 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
-      - name: Add permissions
+      - name: Add permissions and adhan components
         run: |
-          M=android/app/src/main/AndroidManifest.xml
-          sed -i 's#</manifest>#<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.USE_EXACT_ALARM"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/></manifest>#' $M
+          python3 - <<'PYEOF'
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p, encoding="utf-8").read()
+          perms = ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM", "USE_EXACT_ALARM", "RECEIVE_BOOT_COMPLETED", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "WAKE_LOCK", "USE_FULL_SCREEN_INTENT", "SYSTEM_ALERT_WINDOW"]
+          pl = "".join('<uses-permission android:name="android.permission.%s"/>' % x for x in perms)
+          comp = '<activity android:name=".AdhanActivity" android:exported="false" android:launchMode="singleTask" android:excludeFromRecents="true" android:theme="@android:style/Theme.Material.NoActionBar"/>'
+          comp += '<service android:name=".AdhanService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>'
+          comp += '<receiver android:name=".AdhanReceiver" android:exported="false"/>'
+          comp += '<receiver android:name=".BootReceiver" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>'
+          s = s.replace("</application>", comp + "</application>")
+          s = s.replace("</manifest>", pl + "</manifest>")
+          open(p, "w", encoding="utf-8").write(s)
+          PYEOF
 
-      - name: Notification icon and adhan sounds
+      - name: Native adhan code
+        run: |
+          D=android/app/src/main/java/com/mahmoud470047/quranapp
+          mkdir -p $D
+          cp AdhanPlugin.java AdhanService.java AdhanActivity.java AdhanReceiver.java BootReceiver.java $D/
+          cat > $D/MainActivity.java <<'EOF'
+          package com.mahmoud470047.quranapp;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(AdhanPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          EOF
+
+      - name: Notification icon and sounds
         run: |
           python3 -m pip install pillow
           python3 - <<'PYEOF'
@@ -66,6 +97,7 @@ jobs:
           PYEOF
           mkdir -p android/app/src/main/res/raw
           cp adhan_*.mp3 android/app/src/main/res/raw/ || true
+          cp soon_*.mp3 android/app/src/main/res/raw/ || true
 
       - name: Generate Capacitor assets
         run: |
