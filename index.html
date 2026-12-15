@@ -780,6 +780,7 @@ applyCfg();
 
 
 // ===== التذكيرات والإشعارات (داخل تطبيق الأندرويد فقط) =====
+const APP_VER = "v15-adhan-native";
 const REM_DEF = {m:{on:true, t:"06:00"}, e:{on:true, t:"17:30"}, p:{on:true}, ad:{on:true, who:"makkah"}, fm:{on:true}, wd:{on:true}, kf:{on:true}, dh:{on:true, t:"09:00"}, wt:{on:true, t:"22:30"}, pos:null};
 let rem = Object.assign({}, REM_DEF, store.get("rem", {}));
 const isNative = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
@@ -1009,6 +1010,7 @@ function showReminders(){
   card("🌕 الأيام البيض وعرفة وعاشوراء ورمضان", "wd", false);
   card("🕋 الجمعة: سورة الكهف والصلاة على النبي ﷺ", "kf", false);
   box.appendChild(status);
+  const ver = document.createElement("p"); ver.style.cssText = "color:var(--mute);font-size:11px;text-align:center"; ver.textContent = "إصدار الواجهة: " + APP_VER; box.appendChild(ver);
   const note = document.createElement("p");
   note.style.cssText = "color:var(--mute);font-size:12px;line-height:1.9";
   note.textContent = "المواقيت تُحسب حسب موقعك بطريقة الهيئة المصرية العامة للمساحة، والتواريخ الهجرية حسابية وقد تختلف يوماً عن الرؤية الفعلية. تُجدَّد التذكيرات تلقائياً كلما فتحت التطبيق، فافتحه مرة كل أسبوعين على الأقل، وبحد أقصى مرة كل شهر.";
