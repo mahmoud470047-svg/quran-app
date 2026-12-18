@@ -811,7 +811,7 @@ applyCfg();
 
 
 // ===== التذكيرات والإشعارات (داخل تطبيق الأندرويد فقط) =====
-const APP_VER = "v22-soon-test";
+const APP_VER = "v23-adhan-per-prayer";
 const REM_DEF = {m:{on:true, t:"06:00"}, e:{on:true, t:"17:30"}, p:{on:true}, ad:{on:true, who:"makkah"}, fm:{on:true}, wd:{on:true}, kf:{on:true}, dh:{on:true, t:"09:00"}, wt:{on:true, t:"22:30"}, pos:null};
 let rem = Object.assign({}, REM_DEF, store.get("rem", {}));
 const isNative = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
@@ -843,7 +843,16 @@ const ADHAN_LIST = [
   {id:"f_basit1", name:"أذان الفجر ١: عبد الباسط عبد الصمد (للفجر فقط)", fajr:true},
   {id:"f_basit2", name:"أذان الفجر ٢: عبد الباسط عبد الصمد (للفجر فقط)", fajr:true}
 ];
-const adhanFor = k => { const a = ADHAN_LIST.find(x => x.id === rem.ad.who) || ADHAN_LIST[0]; return (a.fajr && k !== "Fajr") ? "makkah" : a.id; };
+const DEF_ADHAN = {Fajr: "f_makkah", Dhuhr: "makkah", Asr: "makkah", Maghrib: "makkah", Isha: "makkah"};
+function adhanFor(k){
+  const per = (rem.ad && rem.ad.per) || {};
+  let id = per[k];
+  if(!id){ const w = rem.ad && rem.ad.who; const a0 = ADHAN_LIST.find(x => x.id === w); id = (a0 && (!a0.fajr || k === "Fajr")) ? w : DEF_ADHAN[k]; }
+  const a = ADHAN_LIST.find(x => x.id === id);
+  if(!a || (a.fajr && k !== "Fajr")) return DEF_ADHAN[k] === "f_makkah" ? "makkah" : DEF_ADHAN[k];
+  return id;
+}
+async function ensureAdhanChannels(){ for(const k of Object.keys(PRAYER_AR)) await ensureAdhanChannel(adhanFor(k)); }
 async function ensureAdhanChannel(who){
   const LN = getLN(); if(!LN) return;
   try{ await LN.createChannel({id: "adhan2_" + who, name: "الأذان", description: "الأذان عند دخول وقت الصلاة", importance: 5, visibility: 1, vibration: true, sound: "adhan_" + who + ".mp3"}); }catch(e){}
@@ -866,7 +875,7 @@ async function initNotifications(){
   const LN = getLN(); if(!LN) return;
   try{
     await LN.createChannel(CH_DEF);
-    if(rem.ad && rem.ad.on) await ensureAdhanChannel(rem.ad.who);
+    if(rem.ad && rem.ad.on) await ensureAdhanChannels();
     if(rem.p && rem.p.on) await ensureSoonChannels();
     const p = await LN.checkPermissions();
     if(p.display !== "granted") await LN.requestPermissions();
@@ -990,7 +999,7 @@ async function applyReminders(){
       if(rem.ad.on){
         const AD = getAD(); let native = false;
         if(AD){ try{ await AD.schedule({items: adhanItems(days)}); native = true; }catch(e){} }
-        if(!native){ await ensureAdhanChannel(rem.ad.who); await ensureAdhanChannel(adhanFor("Dhuhr")); list.push(...adhanNotifications(days)); }
+        if(!native){ await ensureAdhanChannels(); list.push(...adhanNotifications(days)); }
       }
       if(rem.wd.on) list.push(...occasionNotifications(days));
     }
@@ -1055,12 +1064,18 @@ function showReminders(){
     last.appendChild(wrap); }
   card("🔊 الأذان عند دخول وقت الصلاة", "ad", false);
   { const last = box.lastChild;
-    const curName = () => (ADHAN_LIST.find(a => a.id === rem.ad.who) || ADHAN_LIST[0]).name.replace(" (للفجر فقط)", "");
-    const pk = document.createElement("button"); pk.className = "cnt"; pk.style.cssText = "margin-top:10px;border-radius:18px;border-color:var(--gold)";
-    const label = () => { pk.textContent = "🎙️ " + curName() + "  ▾"; };
-    label();
-    pk.onclick = () => openAdhanPicker(() => { label(); run(); });
-    last.appendChild(pk); }
+    const lab = document.createElement("div"); lab.textContent = "اختر مؤذناً لكل صلاة:"; lab.style.cssText = "color:var(--mute);font-size:13px;margin-top:12px"; last.appendChild(lab);
+    const nm = k => (ADHAN_LIST.find(a => a.id === adhanFor(k)) || ADHAN_LIST[0]).name.replace(" (للفجر فقط)", "");
+    Object.keys(PRAYER_AR).forEach(k => {
+      const row = document.createElement("div"); row.style.cssText = "display:flex;align-items:center;gap:8px;margin-top:8px";
+      const lb = document.createElement("span"); lb.textContent = PRAYER_AR[k]; lb.style.cssText = "width:56px;flex:none;color:var(--gold);font-size:15px";
+      const pk = document.createElement("button"); pk.className = "cnt"; pk.style.cssText = "margin:0;width:auto;flex:1;border-radius:18px;border-color:var(--gold);font-size:13px;padding:10px;line-height:1.5";
+      const paint = () => { pk.textContent = nm(k) + "  ▾"; };
+      paint();
+      pk.onclick = () => openAdhanPicker(k, () => { paint(); run(); });
+      row.append(lb, pk); last.appendChild(row);
+    });
+  }
   const permBox = document.createElement("div"); box.appendChild(permBox);
   const AD = getAD();
   if(AD){
@@ -1424,15 +1439,16 @@ function stopPreview(){
   document.querySelectorAll(".pbtn").forEach(b => b.innerHTML = ICON_PLAY);
 }
 function closePicker(){ stopPreview(); $("apk").classList.remove("open"); }
-function openAdhanPicker(onPick){
+function openAdhanPicker(k, onPick){
   const box = $("apbox"); box.innerHTML = "";
   const head = document.createElement("div"); head.className = "aphead";
-  head.innerHTML = '<span>اختر المؤذن</span>';
+  head.innerHTML = `<span>مؤذن صلاة ${PRAYER_AR[k]}</span>`;
   const x = document.createElement("button"); x.className = "pbtn"; x.textContent = "✕"; x.style.fontSize = "16px"; x.style.color = "var(--gold)";
   x.onclick = closePicker; head.appendChild(x); box.appendChild(head);
   const label = t => { const d = document.createElement("div"); d.textContent = t; d.style.cssText = "color:var(--mute);font-size:12px;margin:12px 4px 6px"; box.appendChild(d); };
+  const cur = adhanFor(k);
   const addRow = a => {
-    const row = document.createElement("div"); row.className = "aprow" + (a.id === rem.ad.who ? " on" : "");
+    const row = document.createElement("div"); row.className = "aprow" + (a.id === cur ? " on" : "");
     row.innerHTML = '<span class="dot"></span><span class="nm"></span>';
     row.querySelector(".nm").textContent = a.name.replace(" (للفجر فقط)", "");
     const pb = document.createElement("button"); pb.className = "pbtn"; pb.innerHTML = ICON_PLAY; pb.setAttribute("aria-label", "معاينة");
@@ -1444,13 +1460,18 @@ function openAdhanPicker(onPick){
       pv.onended = stopPreview;
       pv.play().catch(() => { stopPreview(); toast("تعذّر تشغيل المعاينة. تحتاج إنترنت."); });
     };
-    row.onclick = () => { closePicker(); rem.ad.who = a.id; onPick(); };
+    row.onclick = () => { closePicker(); rem.ad.per = rem.ad.per || {}; rem.ad.per[k] = a.id; onPick(); };
     row.appendChild(pb); box.appendChild(row);
   };
-  label("أذانات لكل الصلوات");
-  ADHAN_LIST.filter(a => !a.fajr).forEach(addRow);
-  label("أذانات الفجر (تُستخدم للفجر فقط)");
-  ADHAN_LIST.filter(a => a.fajr).forEach(addRow);
+  if(k === "Fajr"){
+    label("أذانات الفجر");
+    ADHAN_LIST.filter(a => a.fajr).forEach(addRow);
+    label("أذانات عادية");
+    ADHAN_LIST.filter(a => !a.fajr).forEach(addRow);
+  }else{
+    label("الأذانات المتاحة");
+    ADHAN_LIST.filter(a => !a.fajr).forEach(addRow);
+  }
   $("apk").classList.add("open");
 }
 $("apk").onclick = e => { if(e.target.id === "apk") closePicker(); };
