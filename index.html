@@ -36,6 +36,11 @@ button{font-family:inherit;color:inherit;background:var(--card);border:1px solid
 .res .tx{font-family:Amiri,serif;font-size:21px;line-height:2}
 .ayah.found{background:var(--sel)}
 .surahbar{display:block;width:calc(100% - 16px);margin:8px;padding:12px;font-family:Amiri,serif;font-size:26px;text-align:center;color:var(--gold);border:1px solid var(--line);border-radius:12px;background:var(--panel,var(--card))}
+#menu{position:fixed;inset:0;z-index:4;display:none;background:#0007}
+#menu.open{display:block}
+.mgrid{margin-top:var(--hh,56px);background:var(--card);padding:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;border-bottom:1px solid var(--line)}
+.mcard{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 4px;border:1px solid var(--line);border-radius:14px;background:var(--bg);font-size:14px}
+.mcard span{font-size:30px}
 #reader,#adhkar{display:none}
 #adhkar{padding:8px 14px 40px}
 .cat{display:block;width:100%;text-align:right;padding:16px;margin-bottom:10px;font-size:17px;font-family:Amiri,serif;font-size:21px}
@@ -80,10 +85,10 @@ button{font-family:inherit;color:inherit;background:var(--card);border:1px solid
   <button id="back" style="display:none">→</button>
   <h1 id="title">القرآن الكريم</h1>
   <button id="gearBtn" style="display:none" aria-label="الإعدادات">⚙️</button>
-  <button id="adhkarBtn">الأذكار</button>
   <button id="themeBtn" aria-label="تبديل الوضع الليلي والنهاري">☀️</button>
-  <button id="prayerBtn">الصلاة</button>
+  <button id="menuBtn" aria-label="القائمة">☰</button>
 </header>
+<div id="menu"><div class="mgrid" id="mgrid"></div></div>
 
 <div id="home" class="list">
   <div id="sbar"><input id="q" type="search" placeholder="البحث عن الآيات" autocomplete="off" enterkeyhint="search"></div>
@@ -136,6 +141,7 @@ const RECITERS = [
   {id:"ev:jibreel", name:"محمد جبريل", ev:["Muhammad_Jibreel_128kbps"]},
   {id:"ev:qatami", name:"ناصر القطامي", ev:["Nasser_Alqatami_128kbps"]},
   {id:"ev:basit_mujawwad", name:"عبد الباسط عبد الصمد (مجوّد)", ev:["Abdul_Basit_Mujawwad_128kbps"]},
+  {id:"ev:husary_muallim", name:"الحصري (المعلّم) يردد خلفه الطلبة", ev:["Husary_Muallim_128kbps","Mahmoud_Khalil_Al-Husary_Muallim_128kbps"]},
   {id:"ev:minshawi_mujawwad", name:"المنشاوي (مجوّد)", ev:["Minshawy_Mujawwad_192kbps"]}
 ];
 
@@ -309,10 +315,25 @@ function buildSheet(title, onPick, current){
 }
 
 function openAyahSheet(i){
-  buildSheet(`اختر القارئ للآية ${toAr(surah.ayahs[i].n)}`, id => {
-    reciter = id; store.set("reciter", id);
-    playFrom(i);
-  }, reciter);
+  const a = surah.ayahs[i];
+  $("sheetTitle").textContent = `الآية ${toAr(a.n)}`;
+  const l = $("sheetList"); l.innerHTML = "";
+  const b1 = document.createElement("button"); b1.className = "rc"; b1.textContent = "📖 تفسير";
+  b1.onclick = () => openTafsir(i); l.appendChild(b1);
+  const row = document.createElement("div"); row.style.cssText = "display:flex;gap:8px;margin-bottom:8px";
+  const b2 = document.createElement("button"); b2.className = "rc"; b2.style.cssText = "flex:1;margin:0;width:auto";
+  b2.innerHTML = `🎙️ اختر القارئ<br><small style="color:var(--mute)">${recName(reciter)} · اضغط للتشغيل</small>`;
+  b2.onclick = () => { closeSheet(); playFrom(i); };
+  const b3 = document.createElement("button"); b3.className = "rc"; b3.style.cssText = "width:56px;margin:0;text-align:center"; b3.textContent = "▾";
+  const list = document.createElement("div"); list.style.display = "none";
+  RECITERS.forEach(r => {
+    const rb = document.createElement("button"); rb.className = "rc" + (r.id === reciter ? " on" : ""); rb.textContent = r.name;
+    rb.onclick = () => { reciter = r.id; store.set("reciter", r.id); closeSheet(); playFrom(i); };
+    list.appendChild(rb);
+  });
+  b3.onclick = () => { const o = list.style.display === "none"; list.style.display = o ? "block" : "none"; b3.textContent = o ? "▴" : "▾"; };
+  row.append(b2, b3); l.append(row, list);
+  openSheet();
 }
 
 
@@ -654,8 +675,6 @@ function showItems(cat){
   });
   window.scrollTo(0, 0);
 }
-$("adhkarBtn").onclick = () => openSection(ADHKAR, "الأذكار");
-$("prayerBtn").onclick = () => openSection(PRAYER, "الصلاة");
 
 
 // ===== البحث عن الآيات (بدون اعتبار للتشكيل) =====
@@ -780,7 +799,7 @@ applyCfg();
 
 
 // ===== التذكيرات والإشعارات (داخل تطبيق الأندرويد فقط) =====
-const APP_VER = "v16-adhan-native";
+const APP_VER = "v17-menu-tafsir";
 const REM_DEF = {m:{on:true, t:"06:00"}, e:{on:true, t:"17:30"}, p:{on:true}, ad:{on:true, who:"makkah"}, fm:{on:true}, wd:{on:true}, kf:{on:true}, dh:{on:true, t:"09:00"}, wt:{on:true, t:"22:30"}, pos:null};
 let rem = Object.assign({}, REM_DEF, store.get("rem", {}));
 const isNative = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
@@ -1243,6 +1262,65 @@ function setInsets(){
 }
 setInsets();
 addEventListener("resize", setInsets);
+
+
+// ===== قائمة الأقسام (☰) =====
+function goHome(){
+  stopAll(); stopQibla();
+  $("reader").style.display = "none"; $("adhkar").style.display = "none";
+  $("home").style.display = "block"; $("gearBtn").style.display = "none";
+  $("fab").style.display = "grid"; $("back").style.display = "none";
+  $("title").textContent = "القرآن الكريم"; $("bar").classList.remove("on");
+}
+const MENU = [
+  ["📖", "القرآن", () => goHome()],
+  ["📿", "الأذكار", () => openSection(ADHKAR, "الأذكار")],
+  ["🕌", "الصلاة", () => openSection(PRAYER, "الصلاة")],
+  ["🕐", "المواقيت", () => { openSection(PRAYER, "الصلاة"); showTimes(); }],
+  ["🧭", "القبلة", () => { openSection(PRAYER, "الصلاة"); showQibla(); }],
+  ["🔔", "التذكيرات", () => { openSection(PRAYER, "الصلاة"); showReminders(); }]
+];
+(function(){
+  const g = $("mgrid");
+  MENU.forEach(([ic, nm, fn]) => {
+    const b = document.createElement("button"); b.className = "mcard";
+    b.innerHTML = `<span>${ic}</span>${nm}`;
+    b.onclick = () => { $("menu").classList.remove("open"); fn(); };
+    g.appendChild(b);
+  });
+  $("menuBtn").onclick = () => { setHH(); $("menu").classList.toggle("open"); };
+  $("menu").onclick = e => { if(e.target.id === "menu") $("menu").classList.remove("open"); };
+})();
+
+// ===== التفسير =====
+const TAFSIRS = [["ar.muyassar", "الميسر"], ["ar.jalalayn", "الجلالين"], ["ar.qurtubi", "القرطبي"], ["ar.baghawi", "البغوي"], ["ar.waseet", "الوسيط"]];
+let tafsirEd = store.get("tafsir", "ar.muyassar");
+async function openTafsir(i){
+  const a = surah.ayahs[i];
+  $("sheetTitle").textContent = `تفسير ${surah.name} · آية ${toAr(a.n)}`;
+  const l = $("sheetList"); l.innerHTML = "";
+  const ay = document.createElement("div");
+  ay.style.cssText = "font-family:Amiri,serif;font-size:22px;line-height:2;margin-bottom:8px";
+  ay.style.fontFamily = $("ayat").style.fontFamily || "Amiri, serif";
+  ay.textContent = a.text; l.appendChild(ay);
+  const chips = document.createElement("div"); chips.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px";
+  TAFSIRS.forEach(([ed, nm]) => {
+    const c = document.createElement("button"); c.textContent = nm;
+    c.style.cssText = "padding:6px 10px;font-size:13px" + (ed === tafsirEd ? ";border-color:var(--gold);color:var(--gold)" : "");
+    c.onclick = () => { tafsirEd = ed; store.set("tafsir", ed); openTafsir(i); };
+    chips.appendChild(c);
+  });
+  l.appendChild(chips);
+  const tx = document.createElement("div"); tx.style.cssText = "font-size:17px;line-height:2.1"; tx.textContent = "جاري تحميل التفسير…"; l.appendChild(tx);
+  openSheet();
+  try{
+    const j = await cachedJSON(`${API}/surah/${surah.number}/${tafsirEd}`);
+    const t = j.data.ayahs.find(x => x.numberInSurah === a.n);
+    tx.textContent = t ? t.text : "لا يوجد تفسير لهذه الآية في هذا الكتاب.";
+  }catch(e){
+    tx.textContent = "تعذّر تحميل هذا التفسير. يحتاج إنترنت أول مرة لكل سورة، وبعدها يعمل بدون إنترنت. جرّب كتاب تفسير آخر من الأزرار فوق.";
+  }
+}
 
 // ===== الوضع الليلي / النهاري =====
 const THEMES = ["dark", "light", "black", "white"];

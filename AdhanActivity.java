@@ -15,6 +15,7 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -57,6 +58,17 @@ public class AdhanActivity extends Activity {
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xFF0B1C19);
+
+        int bg = getResources().getIdentifier("adhan_bg", "drawable", getPackageName());
+        if (bg != 0) {
+            ImageView iv = new ImageView(this);
+            iv.setImageResource(bg);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            root.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            View shade = new View(this);
+            shade.setBackgroundColor(0x55000000);
+            root.addView(shade, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
