@@ -41,6 +41,17 @@ button{font-family:inherit;color:inherit;background:var(--card);border:1px solid
 .mgrid{margin-top:var(--hh,56px);background:var(--card);padding:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;border-bottom:1px solid var(--line)}
 .mcard{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 4px;border:1px solid var(--line);border-radius:14px;background:var(--bg);font-size:14px}
 .mcard span{font-size:30px}
+#apk{position:fixed;inset:0;z-index:30;display:none;background:#000b;align-items:center;justify-content:center;padding:16px}
+#apk.open{display:flex}
+.apbox{width:100%;max-width:460px;max-height:82vh;overflow:auto;background:var(--card);border:1px solid var(--gold);border-radius:30px;padding:16px 14px 10px;box-shadow:0 14px 44px #000a}
+.aphead{display:flex;align-items:center;justify-content:space-between;color:var(--gold);font-size:18px;margin-bottom:4px}
+.aprow{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:8px;border:1px solid var(--line);border-radius:20px;background:var(--bg)}
+.aprow.on{border-color:var(--gold);background:var(--sel)}
+.aprow .dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--mute);flex:none}
+.aprow.on .dot{border-color:var(--gold);background:radial-gradient(var(--gold) 42%,transparent 48%)}
+.aprow .nm{flex:1;font-size:15px;line-height:1.6}
+.pbtn{width:40px;height:40px;border-radius:50%;border:1px solid var(--gold);background:transparent;display:grid;place-items:center;padding:0;flex:none}
+.pbtn svg{width:18px;height:18px;fill:var(--gold)}
 #reader,#adhkar{display:none}
 #adhkar{padding:8px 14px 40px}
 .cat{display:block;width:100%;text-align:right;padding:16px;margin-bottom:10px;font-size:17px;font-family:Amiri,serif;font-size:21px}
@@ -88,6 +99,7 @@ button{font-family:inherit;color:inherit;background:var(--card);border:1px solid
   <button id="themeBtn" aria-label="تبديل الوضع الليلي والنهاري">☀️</button>
   <button id="menuBtn" aria-label="القائمة">☰</button>
 </header>
+<div id="apk"><div class="apbox" id="apbox"></div></div>
 <div id="menu"><div class="mgrid" id="mgrid"></div></div>
 
 <div id="home" class="list">
@@ -799,7 +811,7 @@ applyCfg();
 
 
 // ===== التذكيرات والإشعارات (داخل تطبيق الأندرويد فقط) =====
-const APP_VER = "v20-more-adhan";
+const APP_VER = "v22-soon-test";
 const REM_DEF = {m:{on:true, t:"06:00"}, e:{on:true, t:"17:30"}, p:{on:true}, ad:{on:true, who:"makkah"}, fm:{on:true}, wd:{on:true}, kf:{on:true}, dh:{on:true, t:"09:00"}, wt:{on:true, t:"22:30"}, pos:null};
 let rem = Object.assign({}, REM_DEF, store.get("rem", {}));
 const isNative = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
@@ -842,6 +854,13 @@ async function ensureSoonChannels(){
     try{ await LN.createChannel({id: "soon2_" + k.toLowerCase(), name: "اقتراب صلاة " + PRAYER_AR[k], description: "تنبيه صوتي قبل الصلاة بعشر دقائق", importance: 5, visibility: 1, vibration: true, sound: "soon_" + k.toLowerCase() + ".mp3"}); }catch(e){}
   }
   try{ await LN.createChannel({id: "soon2_jumuah", name: "اقتراب صلاة الجمعة", description: "تنبيه صوتي قبل صلاة الجمعة", importance: 5, visibility: 1, vibration: true, sound: "soon_jumuah.mp3"}); }catch(e){}
+}
+async function testSoon(key, ar){
+  const LN = getLN(); if(!LN) throw new Error("no-plugin");
+  await ensureSoonChannels();
+  const perm = await LN.requestPermissions();
+  if(perm.display !== "granted") throw new Error("denied");
+  await LN.schedule({notifications: [{id: 8, title: `اقتربت صلاة ${ar}`, body: "باقي ١٠ دقائق على الأذان، استعدّ للصلاة 🕌", channelId: "soon2_" + key, smallIcon: "ic_stat_icon", schedule: {at: new Date(Date.now() + 3000), allowWhileIdle: true}}]});
 }
 async function initNotifications(){
   const LN = getLN(); if(!LN) return;
@@ -1022,10 +1041,26 @@ function showReminders(){
   card("☀️ أذكار الصباح (كل يوم)", "m", true);
   card("🌙 أذكار المساء (كل يوم)", "e", true);
   card("🕌 قبل كل صلاة بـ ١٠ دقائق", "p", false);
+  { const last = box.lastChild;
+    const lab = document.createElement("div"); lab.textContent = "🔊 تجربة صوت اقتراب الصلاة:"; lab.style.cssText = "color:var(--mute);font-size:13px;margin:12px 0 6px"; last.appendChild(lab);
+    const wrap = document.createElement("div"); wrap.style.cssText = "display:flex;flex-wrap:wrap;gap:6px";
+    [["fajr", "الفجر"], ["dhuhr", "الظهر"], ["asr", "العصر"], ["maghrib", "المغرب"], ["isha", "العشاء"], ["jumuah", "الجمعة"]].forEach(([k, ar]) => {
+      const c = document.createElement("button"); c.textContent = ar; c.style.cssText = "padding:8px 14px;border-radius:16px;border-color:var(--gold);font-size:14px";
+      c.onclick = async () => {
+        try{ await testSoon(k, ar); status.textContent = "سيصلك التنبيه بعد ثوانٍ. لو ما سمعتش صوت، تأكد إن الهاتف مش على الصامت."; }
+        catch(e){ status.textContent = e.message === "denied" ? "صلاحية الإشعارات مرفوضة. فعّلها من إعدادات الهاتف." : "تعذّر إرسال التنبيه التجريبي."; }
+      };
+      wrap.appendChild(c);
+    });
+    last.appendChild(wrap); }
   card("🔊 الأذان عند دخول وقت الصلاة", "ad", false);
-  { const last = box.lastChild; const sel = document.createElement("select"); sel.className = "srch"; sel.style.marginTop = "10px";
-    ADHAN_LIST.forEach(a => { const o = document.createElement("option"); o.value = a.id; o.textContent = a.name; if(rem.ad.who === a.id) o.selected = true; sel.appendChild(o); });
-    sel.onchange = () => { rem.ad.who = sel.value; run(); }; last.appendChild(sel); }
+  { const last = box.lastChild;
+    const curName = () => (ADHAN_LIST.find(a => a.id === rem.ad.who) || ADHAN_LIST[0]).name.replace(" (للفجر فقط)", "");
+    const pk = document.createElement("button"); pk.className = "cnt"; pk.style.cssText = "margin-top:10px;border-radius:18px;border-color:var(--gold)";
+    const label = () => { pk.textContent = "🎙️ " + curName() + "  ▾"; };
+    label();
+    pk.onclick = () => openAdhanPicker(() => { label(); run(); });
+    last.appendChild(pk); }
   const permBox = document.createElement("div"); box.appendChild(permBox);
   const AD = getAD();
   if(AD){
@@ -1377,6 +1412,48 @@ async function openTafsir(i){
     tx.textContent = "تعذّر تحميل هذا التفسير. يحتاج إنترنت أول مرة لكل سورة، وبعدها يعمل بدون إنترنت. جرّب كتاب تفسير آخر من الأزرار فوق.";
   }
 }
+
+
+// ===== قائمة اختيار المؤذن (مخصّصة) =====
+const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+const ICON_STOP = '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>';
+let pv = null, pvId = null;
+function stopPreview(){
+  if(pv){ try{ pv.pause(); }catch(e){} pv = null; }
+  pvId = null;
+  document.querySelectorAll(".pbtn").forEach(b => b.innerHTML = ICON_PLAY);
+}
+function closePicker(){ stopPreview(); $("apk").classList.remove("open"); }
+function openAdhanPicker(onPick){
+  const box = $("apbox"); box.innerHTML = "";
+  const head = document.createElement("div"); head.className = "aphead";
+  head.innerHTML = '<span>اختر المؤذن</span>';
+  const x = document.createElement("button"); x.className = "pbtn"; x.textContent = "✕"; x.style.fontSize = "16px"; x.style.color = "var(--gold)";
+  x.onclick = closePicker; head.appendChild(x); box.appendChild(head);
+  const label = t => { const d = document.createElement("div"); d.textContent = t; d.style.cssText = "color:var(--mute);font-size:12px;margin:12px 4px 6px"; box.appendChild(d); };
+  const addRow = a => {
+    const row = document.createElement("div"); row.className = "aprow" + (a.id === rem.ad.who ? " on" : "");
+    row.innerHTML = '<span class="dot"></span><span class="nm"></span>';
+    row.querySelector(".nm").textContent = a.name.replace(" (للفجر فقط)", "");
+    const pb = document.createElement("button"); pb.className = "pbtn"; pb.innerHTML = ICON_PLAY; pb.setAttribute("aria-label", "معاينة");
+    pb.onclick = e => {
+      e.stopPropagation();
+      if(pvId === a.id){ stopPreview(); return; }
+      stopPreview();
+      pv = new Audio("adhan_" + a.id + ".mp3"); pvId = a.id; pb.innerHTML = ICON_STOP;
+      pv.onended = stopPreview;
+      pv.play().catch(() => { stopPreview(); toast("تعذّر تشغيل المعاينة. تحتاج إنترنت."); });
+    };
+    row.onclick = () => { closePicker(); rem.ad.who = a.id; onPick(); };
+    row.appendChild(pb); box.appendChild(row);
+  };
+  label("أذانات لكل الصلوات");
+  ADHAN_LIST.filter(a => !a.fajr).forEach(addRow);
+  label("أذانات الفجر (تُستخدم للفجر فقط)");
+  ADHAN_LIST.filter(a => a.fajr).forEach(addRow);
+  $("apk").classList.add("open");
+}
+$("apk").onclick = e => { if(e.target.id === "apk") closePicker(); };
 
 // ===== الوضع الليلي / النهاري =====
 const THEMES = ["dark", "light", "black", "white"];
