@@ -799,7 +799,7 @@ applyCfg();
 
 
 // ===== التذكيرات والإشعارات (داخل تطبيق الأندرويد فقط) =====
-const APP_VER = "v19-soon-voices";
+const APP_VER = "v20-more-adhan";
 const REM_DEF = {m:{on:true, t:"06:00"}, e:{on:true, t:"17:30"}, p:{on:true}, ad:{on:true, who:"makkah"}, fm:{on:true}, wd:{on:true}, kf:{on:true}, dh:{on:true, t:"09:00"}, wt:{on:true, t:"22:30"}, pos:null};
 let rem = Object.assign({}, REM_DEF, store.get("rem", {}));
 const isNative = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
@@ -818,7 +818,18 @@ const ADHAN_LIST = [
   {id:"makkah", name:"الأذان المكي بصوت شيخ المؤذنين (١)"},
   {id:"makkah2", name:"الأذان المكي بصوت شيخ المؤذنين (٢)"},
   {id:"minshawi", name:"أذان المنشاوي"},
-  {id:"mulla", name:"علي ملا: أذان الفجر (يُستخدم للفجر فقط)", fajr:true}
+  {id:"kurdi", name:"أذان أحمد الكوردي"},
+  {id:"alabd", name:"أذان ناصر العبد"},
+  {id:"majali", name:"أذان حمزة المجالي"},
+  {id:"jalal", name:"أذان أحمد جلال يحيى (قطر)"},
+  {id:"x1", name:"أذان إضافي (١)"},
+  {id:"x2", name:"أذان إضافي (٢)"},
+  {id:"mulla", name:"علي ملا: أذان الفجر (للفجر فقط)", fajr:true},
+  {id:"f_makkah", name:"أذان الفجر: مكة المكرمة (للفجر فقط)", fajr:true},
+  {id:"f_madinah", name:"أذان الفجر: المدينة المنورة (للفجر فقط)", fajr:true},
+  {id:"f_egypt", name:"أذان الفجر: مصر (للفجر فقط)", fajr:true},
+  {id:"f_basit1", name:"أذان الفجر ١: عبد الباسط عبد الصمد (للفجر فقط)", fajr:true},
+  {id:"f_basit2", name:"أذان الفجر ٢: عبد الباسط عبد الصمد (للفجر فقط)", fajr:true}
 ];
 const adhanFor = k => { const a = ADHAN_LIST.find(x => x.id === rem.ad.who) || ADHAN_LIST[0]; return (a.fajr && k !== "Fajr") ? "makkah" : a.id; };
 async function ensureAdhanChannel(who){
