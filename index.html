@@ -799,7 +799,7 @@ applyCfg();
 
 
 // ===== التذكيرات والإشعارات (داخل تطبيق الأندرويد فقط) =====
-const APP_VER = "v18-offline-times";
+const APP_VER = "v19-soon-voices";
 const REM_DEF = {m:{on:true, t:"06:00"}, e:{on:true, t:"17:30"}, p:{on:true}, ad:{on:true, who:"makkah"}, fm:{on:true}, wd:{on:true}, kf:{on:true}, dh:{on:true, t:"09:00"}, wt:{on:true, t:"22:30"}, pos:null};
 let rem = Object.assign({}, REM_DEF, store.get("rem", {}));
 const isNative = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
@@ -830,6 +830,7 @@ async function ensureSoonChannels(){
   for(const k of Object.keys(PRAYER_AR)){
     try{ await LN.createChannel({id: "soon2_" + k.toLowerCase(), name: "اقتراب صلاة " + PRAYER_AR[k], description: "تنبيه صوتي قبل الصلاة بعشر دقائق", importance: 5, visibility: 1, vibration: true, sound: "soon_" + k.toLowerCase() + ".mp3"}); }catch(e){}
   }
+  try{ await LN.createChannel({id: "soon2_jumuah", name: "اقتراب صلاة الجمعة", description: "تنبيه صوتي قبل صلاة الجمعة", importance: 5, visibility: 1, vibration: true, sound: "soon_jumuah.mp3"}); }catch(e){}
 }
 async function initNotifications(){
   const LN = getLN(); if(!LN) return;
@@ -868,8 +869,9 @@ function prayerNotifications(days){
     for(const k of Object.keys(PRAYER_AR)){
       const [hh, mm] = day.timings[k].slice(0, 5).split(":").map(Number);
       const at = new Date(yy, mo - 1, d, hh, mm - 10);
+      const fri = k === "Dhuhr" && new Date(yy, mo - 1, d).getDay() === 5;
       if(at > now && at < limit)
-        out.push({id: id++, title: `اقتربت صلاة ${PRAYER_AR[k]}`, body: "باقي ١٠ دقائق على الأذان، استعدّ للصلاة 🕌", channelId: "soon2_" + k.toLowerCase(), schedule: {at, allowWhileIdle: true}});
+        out.push({id: id++, title: `اقتربت صلاة ${fri ? "الجمعة" : PRAYER_AR[k]}`, body: "باقي ١٠ دقائق على الأذان، استعدّ للصلاة 🕌", channelId: "soon2_" + (fri ? "jumuah" : k.toLowerCase()), schedule: {at, allowWhileIdle: true}});
     }
   }
   return out;
