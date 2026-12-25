@@ -34,7 +34,7 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
-      - name: Add permissions and adhan components
+      - name: Add permissions and components
         run: |
           python3 - <<'PYEOF'
           p = "android/app/src/main/AndroidManifest.xml"
@@ -45,16 +45,23 @@ jobs:
           comp += '<service android:name=".AdhanService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>'
           comp += '<receiver android:name=".AdhanReceiver" android:exported="false"/>'
           comp += '<receiver android:name=".BootReceiver" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>'
+          widgets = [("PrayerWidget", "widget_prayer_info", "القرآن الكريم · مربع كلاسيك"), ("PrayerWidgetWide", "widget_wide_info", "القرآن الكريم · شريط أفقي"), ("PrayerWidgetMini", "widget_mini_info", "القرآن الكريم · مربع صغير"), ("PrayerWidgetLight", "widget_light_info", "القرآن الكريم · مربع فاتح")]
+          for cls, info, label in widgets:
+              comp += '<receiver android:name=".%s" android:exported="false" android:label="%s"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/%s"/></receiver>' % (cls, label, info)
           s = s.replace("</application>", comp + "</application>")
           s = s.replace("</manifest>", pl + "</manifest>")
           open(p, "w", encoding="utf-8").write(s)
           PYEOF
 
-      - name: Native adhan code
+      - name: Native code and widget resources
         run: |
           D=android/app/src/main/java/com/mahmoud470047/quranapp
-          mkdir -p $D
-          cp AdhanPlugin.java AdhanService.java AdhanActivity.java AdhanReceiver.java BootReceiver.java $D/
+          R=android/app/src/main/res
+          mkdir -p $D $R/layout $R/xml $R/drawable
+          cp AdhanPlugin.java AdhanService.java AdhanActivity.java AdhanReceiver.java BootReceiver.java PrayerWidget.java PrayerWidgetWide.java PrayerWidgetMini.java PrayerWidgetLight.java $D/
+          cp widget_prayer.xml widget_wide.xml widget_mini.xml widget_light.xml $R/layout/
+          cp widget_prayer_info.xml widget_wide_info.xml widget_mini_info.xml widget_light_info.xml $R/xml/
+          cp widget_bg.xml widget_bg_light.xml $R/drawable/
           cat > $D/MainActivity.java <<'EOF'
           package com.mahmoud470047.quranapp;
 
@@ -85,39 +92,3 @@ jobs:
               dr.ellipse((S*0.32, S*0.02, S*1.02, S*0.72), fill=(0, 0, 0, 0))
               cx, cy, R, r = S*0.70, S*0.36, S*0.17, S*0.06
               pts = []
-              for i in range(8):
-                  a = math.pi / 4 * i - math.pi / 2
-                  rad = R if i % 2 == 0 else r
-                  pts.append((cx + rad * math.cos(a), cy + rad * math.sin(a)))
-              dr.polygon(pts, fill=(255, 255, 255, 255))
-              out = im.resize((s, s), Image.LANCZOS)
-              p = "android/app/src/main/res/drawable-" + d
-              os.makedirs(p, exist_ok=True)
-              out.save(p + "/ic_stat_icon.png")
-          PYEOF
-          mkdir -p android/app/src/main/res/raw
-          cp adhan_*.mp3 android/app/src/main/res/raw/ || true
-          cp soon_*.mp3 android/app/src/main/res/raw/ || true
-          mkdir -p android/app/src/main/res/drawable-nodpi
-          cp adhan_bg.jpg android/app/src/main/res/drawable-nodpi/ || true
-
-      - name: Generate Capacitor assets
-        run: |
-          mkdir -p assets
-          cp icon.png assets/icon.png
-          npx @capacitor/assets generate --android
-
-      - name: Sync Android
-        run: npx cap sync android
-
-      - name: Build APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Quran-App-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
