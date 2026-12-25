@@ -811,8 +811,8 @@ applyCfg();
 
 
 // ===== التذكيرات والإشعارات (داخل تطبيق الأندرويد فقط) =====
-const APP_VER = "v23-adhan-per-prayer";
-const REM_DEF = {m:{on:true, t:"06:00"}, e:{on:true, t:"17:30"}, p:{on:true}, ad:{on:true, who:"makkah"}, fm:{on:true}, wd:{on:true}, kf:{on:true}, dh:{on:true, t:"09:00"}, wt:{on:true, t:"22:30"}, pos:null};
+const APP_VER = "v25-widget-designs";
+const REM_DEF = {m:{on:true, t:"06:00"}, e:{on:true, t:"17:30"}, p:{on:true}, ad:{on:true, who:"makkah"}, fm:{on:true}, wd:{on:true}, kf:{on:true}, sl:{on:true}, dh:{on:true, t:"09:00"}, wt:{on:true, t:"22:30"}, pos:null};
 let rem = Object.assign({}, REM_DEF, store.get("rem", {}));
 const isNative = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
 let _ln = null;
@@ -870,6 +870,36 @@ async function testSoon(key, ar){
   const perm = await LN.requestPermissions();
   if(perm.display !== "granted") throw new Error("denied");
   await LN.schedule({notifications: [{id: 8, title: `اقتربت صلاة ${ar}`, body: "باقي ١٠ دقائق على الأذان، استعدّ للصلاة 🕌", channelId: "soon2_" + key, smallIcon: "ic_stat_icon", schedule: {at: new Date(Date.now() + 3000), allowWhileIdle: true}}]});
+}
+async function syncWidget(){
+  const AD = getAD(); if(!AD) return;
+  try{
+    const info = await loadDays();
+    await AD.setTimes({days: info.days.map(d => ({date: d.date.gregorian.date, t: d.timings}))});
+  }catch(e){}
+}
+function openWidgetPicker(){
+  $("sheetTitle").textContent = "اختر شكل الودجت";
+  const l = $("sheetList"); l.innerHTML = "";
+  const box = (w, h, bg, fg, inner) => `<div style="width:${w}px;height:${h}px;border-radius:16px;border:1.5px solid ${fg};background:${bg};color:${fg};display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:9px;line-height:1.45;overflow:hidden;text-align:center">${inner}</div>`;
+  const mk = (v, title, desc, mock) => {
+    const b = document.createElement("button"); b.className = "rc"; b.style.cssText = "display:flex;align-items:center;gap:12px";
+    b.innerHTML = `<div style="flex:none">${mock}</div><div><b>${title}</b><br><small style="color:var(--mute)">${desc}</small></div>`;
+    b.onclick = () => { closeSheet(); pinWidget(v); };
+    l.appendChild(b);
+  };
+  mk("classic", "مربع كلاسيك", "الصلوات الخمس بالتفصيل، والقادمة بالذهبي", box(76, 76, "#0b1c19", "#d9b45a", "الفجر ٥:١٣<br>الظهر ١١:٥٢<br><b>العصر ٢:٤٠</b><br>المغرب ٥:٠١<br>العشاء ٦:٢٤"));
+  mk("wide", "شريط أفقي", "الصلوات الخمس في صف واحد", box(120, 50, "#0b1c19", "#d9b45a", "<div>🕌 القادمة: العصر</div><div>٥:١٣ · ١١:٥٢ · <b>٢:٤٠</b> · ٥:٠١ · ٦:٢٤</div>"));
+  mk("mini", "مربع صغير", "الصلاة القادمة والوقت المتبقي", box(60, 60, "#0b1c19", "#d9b45a", "<b style='font-size:14px'>العصر</b>٢:٤٠ م<br>بعد ٢٣ دقيقة"));
+  mk("light", "مربع فاتح", "نفس الكلاسيك بألوان فاتحة", box(76, 76, "#f7f3e8", "#7a5806", "الفجر ٥:١٣<br>الظهر ١١:٥٢<br><b>العصر ٢:٤٠</b><br>المغرب ٥:٠١<br>العشاء ٦:٢٤"));
+  openSheet();
+}
+async function pinWidget(variant){
+  const AD = getAD();
+  if(!AD){ toast("الودجت يعمل داخل تطبيق الأندرويد بعد تحديثه."); return; }
+  await syncWidget();
+  try{ await AD.pinWidget({variant: variant || "classic"}); toast("وافق على إضافة الودجت من الرسالة التي ظهرت."); }
+  catch(e){ toast("اضغط مطولاً على الشاشة الرئيسية ← الأدوات (Widgets) ← القرآن الكريم."); }
 }
 async function initNotifications(){
   const LN = getLN(); if(!LN) return;
@@ -983,6 +1013,10 @@ async function applyReminders(){
     list.push({id: 3, title: "تذكير بالصيام", body: "غداً الاثنين: يُستحب صيامه", schedule: {on: {weekday: 1, hour: 20, minute: 0}, repeats: true, allowWhileIdle: true}});
     list.push({id: 4, title: "تذكير بالصيام", body: "غداً الخميس: يُستحب صيامه", schedule: {on: {weekday: 4, hour: 20, minute: 0}, repeats: true, allowWhileIdle: true}});
   }
+  if(rem.sl && rem.sl.on){
+    const SAL = ["اللهم صلِّ وسلِّم وبارك على نبينا محمد ﷺ", "اللهم صلِّ على محمد وعلى آل محمد كما صليت على إبراهيم وعلى آل إبراهيم إنك حميد مجيد", "صلى الله عليه وسلم", "اللهم صلِّ على محمد وعلى آل محمد", "من صلى عليَّ صلاةً صلى الله عليه بها عشرًا ﷺ"];
+    [6, 10, 14, 18, 22].forEach((h, i) => list.push({id: 40 + i, title: "الصلاة على النبي ﷺ", body: SAL[i % SAL.length], schedule: {on: {hour: h, minute: 0}, repeats: true, allowWhileIdle: true}}));
+  }
   if(rem.kf.on) list.push({id: 5, title: "يوم الجمعة", body: "اقرأ سورة الكهف وأكثر من الصلاة على النبي ﷺ", schedule: {on: {weekday: 6, hour: 9, minute: 0}, repeats: true, allowWhileIdle: true}});
   if(rem.p.on || rem.wd.on || rem.ad.on){
     const pos = await getPos(); fallback = !!pos.fallback;
@@ -1011,6 +1045,7 @@ async function applyReminders(){
   }
   list.forEach(n => { if(!n.channelId) n.channelId = CH; n.smallIcon = "ic_stat_icon"; });
   if(list.length) await LN.schedule({notifications: list});
+  syncWidget();
   return {count: list.length, fallback};
 }
 function showReminders(){
@@ -1091,6 +1126,7 @@ function showReminders(){
   card("📿 صيام الاثنين والخميس (تذكير مساء اليوم السابق)", "fm", false);
   card("🌕 الأيام البيض وعرفة وعاشوراء ورمضان", "wd", false);
   card("🕋 الجمعة: سورة الكهف والصلاة على النبي ﷺ", "kf", false);
+  card("🌹 الصلاة على النبي ﷺ كل ٤ ساعات (٦ ص حتى ١٠ م)", "sl", false);
   box.appendChild(status);
   const ver = document.createElement("p"); ver.style.cssText = "color:var(--mute);font-size:11px;text-align:center"; ver.textContent = "إصدار الواجهة: " + APP_VER; box.appendChild(ver);
   const note = document.createElement("p");
@@ -1102,6 +1138,7 @@ function showReminders(){
 PRAYER.push({name:"🔔 التذكيرات والإشعارات", custom:true});
 ADHKAR.push({name:"🔔 التذكيرات والإشعارات", custom:true});
 if(isNative()) setTimeout(initNotifications, 1500);
+if(isNative()) setTimeout(syncWidget, 4000);
 if(isNative() && Object.keys(REM_DEF).some(k => rem[k] && rem[k].on)) applyReminders().catch(() => {});
 
 
@@ -1384,7 +1421,8 @@ const MENU = [
   ["🕌", "الصلاة", () => openSection(PRAYER, "الصلاة")],
   ["🕐", "المواقيت", () => { openSection(PRAYER, "الصلاة"); showTimes(); }],
   ["🧭", "القبلة", () => { openSection(PRAYER, "الصلاة"); showQibla(); }],
-  ["🔔", "التذكيرات", () => { openSection(PRAYER, "الصلاة"); showReminders(); }]
+  ["🔔", "التذكيرات", () => { openSection(PRAYER, "الصلاة"); showReminders(); }],
+  ["📌", "ودجت المواقيت", () => openWidgetPicker()]
 ];
 (function(){
   const g = $("mgrid");
