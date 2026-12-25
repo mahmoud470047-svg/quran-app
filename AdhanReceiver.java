@@ -13,5 +13,6 @@ public class AdhanReceiver extends BroadcastReceiver {
         s.putExtra("name", in.getStringExtra("name"));
         s.putExtra("sound", in.getStringExtra("sound"));
         ContextCompat.startForegroundService(ctx, s);
+        PrayerWidget.updateAll(ctx);
     }
 }

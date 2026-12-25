@@ -8,5 +8,6 @@ public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context ctx, Intent in) {
         AdhanPlugin.scheduleFromPrefs(ctx);
+        PrayerWidget.updateAll(ctx);
     }
 }

@@ -1,6 +1,8 @@
 package com.mahmoud470047.quranapp;
 
 import android.app.AlarmManager;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
@@ -40,6 +42,38 @@ public class AdhanPlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("count", n);
         call.resolve(r);
+    }
+
+    @PluginMethod
+    public void setTimes(PluginCall call) {
+        JSArray days = call.getArray("days");
+        if (days == null) {
+            call.reject("no days");
+            return;
+        }
+        Context ctx = getContext();
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("times", days.toString()).apply();
+        PrayerWidget.updateAll(ctx);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void pinWidget(PluginCall call) {
+        Context ctx = getContext();
+        if (Build.VERSION.SDK_INT >= 26) {
+            AppWidgetManager am = ctx.getSystemService(AppWidgetManager.class);
+            if (am != null && am.isRequestPinAppWidgetSupported()) {
+                String v = call.getString("variant", "classic");
+                Class<?> k = PrayerWidget.class;
+                if ("wide".equals(v)) k = PrayerWidgetWide.class;
+                else if ("mini".equals(v)) k = PrayerWidgetMini.class;
+                else if ("light".equals(v)) k = PrayerWidgetLight.class;
+                am.requestPinAppWidget(new ComponentName(ctx, k), null, null);
+                call.resolve();
+                return;
+            }
+        }
+        call.reject("unsupported");
     }
 
     @PluginMethod
