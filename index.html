@@ -55,7 +55,7 @@ button{font-family:inherit;color:inherit;background:var(--card);border:1px solid
 #reader,#adhkar{display:none}
 #adhkar{padding:8px 14px 40px}
 .cat{display:block;width:100%;text-align:right;padding:16px;margin-bottom:10px;font-size:17px;font-family:Amiri,serif;font-size:21px}
-.dk{background:var(--panel,var(--card));border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;background-color:var(--card)}
+.dk{background:var(--panel,var(--card));border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;background-color:var(--card);position:relative;-webkit-user-select:none;user-select:none}
 .dk.done{opacity:.55}
 .dk .h{color:var(--gold);font-size:14px;margin-bottom:6px}
 .dk .dt{font-family:Amiri,serif;font-size:22px;line-height:2.1}
@@ -65,15 +65,18 @@ button{font-family:inherit;color:inherit;background:var(--card);border:1px solid
 .trow{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;font-size:18px}
 .trow.on{border-color:var(--gold);background:var(--sel)}
 .trow b{font-variant-numeric:tabular-nums}
-.ring{position:relative;display:block;width:96px;height:96px;margin:12px auto 4px;padding:0;border:none;background:none}
+.rrow{position:relative;display:flex;justify-content:center;margin:12px 0 4px}
+.ring{position:relative;width:96px;height:96px}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
 .ring .bg{fill:none;stroke:var(--line);stroke-width:7}
 .ring .fg{fill:none;stroke:var(--gold);stroke-width:7;stroke-linecap:round;transition:stroke-dashoffset .25s ease}
-.ring .num{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-size:26px;font-weight:700;line-height:1.1}
-.ring .num small{display:block;font-size:11px;font-weight:400;color:var(--mute)}
+.rnum{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-size:26px;font-weight:700;line-height:1.1}
+.rnum small{display:block;font-size:11px;font-weight:400;color:var(--mute)}
+.rst{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:70px;height:70px;border-radius:50%;border:1.5px solid var(--gold);background:transparent;color:var(--gold);font-size:30px;line-height:1;padding:0;display:grid;place-items:center}
+.copybtn{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:3;padding:10px 16px;border-radius:18px;border:1.5px solid var(--gold);background:var(--card);color:var(--gold);font-size:14px;box-shadow:0 6px 20px #0008}
 .dk.cur{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
 .dk.done .ring .fg{stroke:#3fb27f}
-.dk.done .ring .num{color:#3fb27f}
+.dk.done .rnum{color:#3fb27f}
 .fig{display:block;width:100%;max-width:230px;height:auto;margin:0 auto 10px;color:var(--gold)}
 .dk .nt{font-size:14px;line-height:1.9;color:var(--mute);margin-bottom:6px;white-space:pre-line}
 .dk .cnt{margin-top:10px;width:100%;font-size:15px}
@@ -664,7 +667,9 @@ async function fetchQ(ref){
     out = surahs[sn - 1].ayahs.filter(x => x.numberInSurah >= a && x.numberInSurah <= to).map(x => strip(x, sn)).join(" ");
   }else{
     const sn = Number(ref);
-    out = surahs[sn - 1].ayahs.map(x => strip(x, sn)).join(" ");
+    const sr = surahs[sn - 1];
+    out = sr.ayahs.map(x => strip(x, sn)).join(" ");
+    if(sn !== 1 && sn !== 9) out = sr.ayahs[0].text.split(" ").slice(0, 4).join(" ") + "\n" + out;
   }
   return qCache[ref] = out;
 }
@@ -735,6 +740,14 @@ async function showRemote(){
   remoteActive = true;
   showCats();
 }
+async function copyText(t){
+  try{ await navigator.clipboard.writeText(t); }
+  catch(e){
+    const ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;opacity:0";
+    document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); }catch(_){} ta.remove();
+  }
+  toast("تم النسخ ✓");
+}
 function showItems(cat){
   stopQibla();
   adhkarInItems = true;
@@ -755,33 +768,62 @@ function showItems(cat){
     if(it.h) d.insertAdjacentHTML("beforeend", `<div class="h">${it.h}</div>`);
     if(it.n){ const n = document.createElement("div"); n.className = "nt"; n.textContent = it.n; d.appendChild(n); }
     if(it.pre){ const p = document.createElement("div"); p.className = "nt"; p.style.cssText = "color:var(--gold);font-family:Amiri,serif;font-size:18px"; p.textContent = it.pre; d.appendChild(p); }
+    let body = null;
     if(it.q || it.t){
-      const t = document.createElement("div"); t.className = "dt"; t.style.whiteSpace = "pre-line";
+      body = document.createElement("div"); body.className = "dt"; body.style.whiteSpace = "pre-line";
       if(it.q){
-        t.textContent = "جاري التحميل…";
-        fetchQ(it.q).then(x => t.textContent = x).catch(() => t.textContent = "تعذّر تحميل الآيات (يحتاج إنترنت أول مرة)");
-      } else t.textContent = it.t;
-      d.appendChild(t);
+        body.textContent = "جاري التحميل…";
+        fetchQ(it.q).then(x => body.textContent = x).catch(() => body.textContent = "تعذّر تحميل الآيات (يحتاج إنترنت أول مرة)");
+      } else body.textContent = it.t;
+      d.appendChild(body);
     }
+    let tap = null;
     if(!it.nocnt){
       let left = it.c;
-      const rb = document.createElement("button"); rb.className = "ring"; rb.setAttribute("aria-label", "سبحة");
-      rb.innerHTML = `<svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="42"/><circle class="fg" cx="50" cy="50" r="42" stroke-dasharray="${CIRC}" stroke-dashoffset="${CIRC}"/></svg><div class="num"></div>`;
-      const fg = rb.querySelector(".fg"), num = rb.querySelector(".num");
+      const row = document.createElement("div"); row.className = "rrow";
+      const ring = document.createElement("div"); ring.className = "ring";
+      ring.innerHTML = `<svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="42"/><circle class="fg" cx="50" cy="50" r="42" stroke-dasharray="${CIRC}" stroke-dashoffset="${CIRC}"/></svg><div class="rnum"></div>`;
+      const fg = ring.querySelector(".fg"), num = ring.querySelector(".rnum");
       const paint = () => {
         fg.style.strokeDashoffset = CIRC * (1 - (it.c - left) / it.c);
         num.innerHTML = left > 0 ? `${toAr(left)}<small>من ${toAr(it.c)}</small>` : "✓";
       };
       paint();
-      rb.onclick = () => {
+      tap = () => {
         if(left <= 0) return;
         left--; paint();
         if(navigator.vibrate) navigator.vibrate(left === 0 ? 40 : 8);
         if(left === 0){ d.classList.add("done"); cards[idx].done = true; setTimeout(() => goNext(idx), 450); }
       };
-      d.appendChild(rb);
+      const rst = document.createElement("button"); rst.className = "rst"; rst.textContent = "↺"; rst.setAttribute("aria-label", "إعادة الذكر من البداية");
+      rst.onclick = e => {
+        e.stopPropagation();
+        left = it.c; paint();
+        d.classList.remove("done"); cards[idx].done = false;
+        cards.forEach(c => c.el.classList.remove("cur")); d.classList.add("cur");
+      };
+      row.append(ring, rst); d.appendChild(row);
     }
     if(it.fd){ const f = document.createElement("div"); f.className = "nt"; f.style.marginTop = "8px"; f.textContent = it.fd; d.appendChild(f); }
+
+    // ضغطة مطولة: نسخ الذكر مع فضله | ضغطة عادية في أي مكان: عدّ
+    const fullText = () => [it.h || "", it.pre || "", body ? body.textContent : "", it.fd || "", (it.c > 1 ? `(${toAr(it.c)} مرات)` : "")].filter(Boolean).join("\n\n");
+    let timer = null, fired = false, sx = 0, sy = 0;
+    const cancel = () => { if(timer){ clearTimeout(timer); timer = null; } };
+    const showCopy = () => {
+      box.querySelectorAll(".copybtn").forEach(b => b.remove());
+      const cb = document.createElement("button"); cb.className = "copybtn"; cb.textContent = "📋 نسخ الذكر بفضله";
+      cb.onclick = e => { e.stopPropagation(); copyText(fullText()); cb.remove(); };
+      d.appendChild(cb);
+      if(navigator.vibrate) navigator.vibrate(20);
+      setTimeout(() => cb.remove(), 5000);
+    };
+    d.addEventListener("pointerdown", e => { fired = false; sx = e.clientX; sy = e.clientY; cancel(); timer = setTimeout(() => { fired = true; showCopy(); }, 500); });
+    d.addEventListener("pointerup", cancel);
+    d.addEventListener("pointercancel", () => { cancel(); fired = false; });
+    d.addEventListener("pointermove", e => { if(Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) cancel(); });
+    d.addEventListener("contextmenu", e => e.preventDefault());
+    d.addEventListener("click", () => { if(fired){ fired = false; return; } if(tap) tap(); });
     box.appendChild(d); cards.push({el: d, done: false});
   });
   if(cards[0]) cards[0].el.classList.add("cur");
@@ -911,7 +953,7 @@ applyCfg();
 
 
 // ===== التذكيرات والإشعارات (داخل تطبيق الأندرويد فقط) =====
-const APP_VER = "v26-adhkar-ring";
+const APP_VER = "v27-adhkar-tools";
 const REM_DEF = {m:{on:true, t:"06:00"}, e:{on:true, t:"17:30"}, p:{on:true}, ad:{on:true, who:"makkah"}, fm:{on:true}, wd:{on:true}, kf:{on:true}, sl:{on:true}, dh:{on:true, t:"09:00"}, wt:{on:true, t:"22:30"}, pos:null};
 let rem = Object.assign({}, REM_DEF, store.get("rem", {}));
 const isNative = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
