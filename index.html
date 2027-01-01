@@ -109,6 +109,19 @@ body{padding-bottom:calc(var(--sb,0px) + 62px)}
 #reader.pageMode #ayat{min-height:65vh;padding:20px 12px;border:1px solid var(--line);border-radius:18px;background:var(--card)}.pageControls{display:flex;justify-content:space-between;gap:10px;margin:10px 0}.pageControls button{flex:1}
 .surahDivider{display:flex;align-items:center;gap:12px;color:var(--gold);font-family:Amiri,serif;font-size:22px;margin:24px 0 14px}.surahDivider:before,.surahDivider:after{content:"";height:1px;background:var(--gold);opacity:.55;flex:1}
 [dir="ltr"] .cat{text-align:left}
+/* Home dashboard */
+#menuBtn{display:none!important}
+#menu{display:none!important}
+#home{padding:10px 14px 90px}
+.prayerHero{background:linear-gradient(135deg,#087653,#0b9b69);color:#fff;border-radius:28px;padding:20px 18px 16px;margin:8px 0 20px;box-shadow:0 10px 28px #064b352b;position:relative;overflow:hidden;text-align:center}
+.prayerHero:after{content:"☾";position:absolute;left:16px;top:4px;font-size:70px;opacity:.10;pointer-events:none}
+.heroTop{display:flex;justify-content:space-between;gap:8px;font-size:12px;opacity:.9;position:relative;z-index:1}
+.nextLabel{margin-top:18px;font-size:15px;opacity:.9}.nextPrayerName{font-size:28px;font-weight:800;margin:5px 0}.countdown{font-size:36px;font-weight:800;letter-spacing:1px;font-variant-numeric:tabular-nums;direction:ltr}.nextPrayerTime{font-size:13px;opacity:.9;margin-top:2px}.heroMore{margin-top:14px;border:1px solid #ffffff70;background:#ffffff18;color:#fff;border-radius:20px;padding:8px 16px;font:inherit;font-size:13px}
+.homeGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:22px}.homeTile{min-height:112px;border:0;border-radius:20px;background:var(--card);box-shadow:0 3px 12px #0000000b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:var(--text);padding:10px 5px;font:inherit}.homeTile span{width:64px;height:64px;border-radius:19px;background:#e9f6ef;color:#16835d;display:grid;place-items:center;font-size:31px}.homeTile b{font-size:12px;line-height:1.45;text-align:center}.englishMeaning{font-family:Arial,sans-serif;direction:ltr;text-align:left;color:var(--mute);font-size:15px;line-height:1.7;margin-top:8px}.homeSectionTitle{font-weight:800;font-size:17px;margin:18px 2px 10px}.openSurahList{width:100%;border:1px solid var(--line);background:var(--card);color:var(--text);padding:14px;border-radius:14px;display:flex;justify-content:space-between;font:inherit}
+#surahList{display:none}
+#home.quranBrowse #dashboard{display:none}#home.quranBrowse #sbar{display:block}#home.quranBrowse #surahList{display:block}
+[dir="ltr"] .heroTop{direction:ltr}
+@media(max-width:360px){.homeGrid{gap:8px}.homeTile{min-height:100px}.homeTile span{width:56px;height:56px}}
 </style>
 </head>
 <body>
@@ -125,7 +138,30 @@ body{padding-bottom:calc(var(--sb,0px) + 62px)}
 <div id="menu"><div class="mgrid" id="mgrid"></div></div>
 
 <div id="home" class="list">
-  <div id="sbar"><input id="q" type="search" placeholder="البحث عن الآيات" autocomplete="off" enterkeyhint="search"></div>
+  <section id="dashboard" aria-label="الرئيسية">
+    <div id="prayerHero" class="prayerHero">
+      <div class="heroTop"><span id="todayLabel">🕌 مواقيت الصلاة</span><span id="hijriToday"></span></div>
+      <div class="nextLabel" id="nextLabel">الصلاة القادمة</div>
+      <div class="nextPrayerName" id="nextPrayerName">جاري حساب المواقيت…</div>
+      <div class="countdown" id="prayerCountdown">--:--:--</div>
+      <div class="nextPrayerTime" id="nextPrayerTime"></div>
+      <button id="allPrayerTimes" class="heroMore">عرض جميع المواقيت ←</button>
+    </div>
+    <div class="homeGrid" id="homeGrid">
+      <button class="homeTile" data-go="prayer"><span>🕋</span><b data-i18n="prayerTimes">مواقيت الصلاة</b></button>
+      <button class="homeTile" data-go="qibla"><span>🧭</span><b data-i18n="qibla">القبلة</b></button>
+      <button class="homeTile" data-go="ramadan"><span>🌙</span><b data-i18n="ramadan">رمضان</b></button>
+      <button class="homeTile" data-go="duas"><span>🤲</span><b data-i18n="duas">الأدعية</b></button>
+      <button class="homeTile" data-go="quran"><span>📖</span><b data-i18n="quran">القرآن الكريم</b></button>
+      <button class="homeTile" data-go="tasbih"><span>📿</span><b data-i18n="tasbih">سَبِّحْ</b></button>
+      <button class="homeTile" data-go="adhkar"><span>📿</span><b data-i18n="adhkar">الأذكار</b></button>
+      <button class="homeTile" data-go="names"><span>ﷲ</span><b data-i18n="names">أسماء الله الحسنى</b></button>
+      <button class="homeTile" data-go="favorites"><span>❤️</span><b data-i18n="favorites">المفضلة</b></button>
+    </div>
+    <div class="homeSectionTitle" id="quickQuranTitle">سور القرآن الكريم</div>
+    <button id="openSurahList" class="openSurahList">📖 <span data-i18n="browseQuran">تصفح سور القرآن</span> <span>←</span></button>
+  </section>
+  <div id="sbar" style="display:none"><input id="q" type="search" placeholder="البحث عن الآيات" autocomplete="off" enterkeyhint="search"></div>
   <div id="offlineBox" class="dk" style="margin-top:6px"></div>
   <div id="results" style="display:none"></div>
   <div id="surahList"></div>
@@ -211,8 +247,8 @@ async function loadSurahs(){
       const d = document.createElement("div");
       d.className = "surah";
       d.innerHTML = `<div class="n">${toAr(s.number)}</div>
-        <div class="nm">${s.name}</div>
-        <div class="meta">${toAr(s.numberOfAyahs)} آية · ${s.revelationType === "Meccan" ? "مكية" : "مدنية"}</div>`;
+        <div class="nm">${surahNameEnglish(s.number,s.name)}</div>
+        <div class="meta">${appLang==="en"?s.numberOfAyahs+" Ayahs · "+(s.revelationType==="Meccan"?"Meccan":"Medinan"):toAr(s.numberOfAyahs)+" آية · "+(s.revelationType === "Meccan" ? "مكية" : "مدنية")}</div>`;
       d.onclick = () => openSurah(s.number);
       home.appendChild(d);
     });
@@ -257,7 +293,7 @@ async function openSurah(n, focusAyah){
     }
     stopIdx = store.get("stop_" + n, null);
     playIdx = -1;
-    $("surahBarName").textContent = d.name;
+    $("surahBarName").textContent = surahNameEnglish(d.number,d.name);
     $("basmala").textContent = (d.number !== 1 && d.number !== 9) ? "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ" : "";
     renderAyat();
     if(focusAyah){
@@ -279,11 +315,11 @@ function renderAyat(){
   const box = $("ayat");box.innerHTML="";
   if(mushafView==="continuous" && quranData){
     $("reader").classList.remove("pageMode");
-    quranData.forEach((sr,si)=>{const heading=document.createElement("div");heading.className="surahDivider";heading.textContent=sr.name;box.appendChild(heading);if(si!==0&&si!==8){const bas=document.createElement("div");bas.style.cssText="text-align:center;font-family:Amiri,serif;font-size:22px;margin:4px 0 14px";bas.textContent="بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ";box.appendChild(bas)}sr.ayahs.forEach(a=>{const sp=document.createElement("span");sp.className="ayah";let ayText=a.text;if(a.numberInSurah===1&&sr.number!==1&&sr.number!==9)ayText=ayText.split(" ").slice(4).join(" ");sp.appendChild(document.createTextNode(ayText+" "));const num=document.createElement("span");num.className="num";num.textContent=toAr(a.numberInSurah);sp.appendChild(num);sp.appendChild(document.createTextNode(" "));box.appendChild(sp)})});return;
+    quranData.forEach((sr,si)=>{const heading=document.createElement("div");heading.className="surahDivider";heading.textContent=surahNameEnglish(sr.number,sr.name);box.appendChild(heading);if(si!==0&&si!==8){const bas=document.createElement("div");bas.style.cssText="text-align:center;font-family:Amiri,serif;font-size:22px;margin:4px 0 14px";bas.textContent="بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ";box.appendChild(bas)}const sheetSurah={number:sr.number,name:sr.name,ayahs:sr.ayahs.map(a=>({n:a.numberInSurah,g:a.number,text:(a.numberInSurah===1&&sr.number!==1&&sr.number!==9)?a.text.split(" ").slice(4).join(" "):a.text}))};sr.ayahs.forEach((a,idx)=>{const sp=document.createElement("span");sp.className="ayah";sp.id="all-"+sr.number+"-"+idx;let ayText=sheetSurah.ayahs[idx].text;sp.appendChild(document.createTextNode(ayText+" "));const num=document.createElement("span");num.className="num";num.textContent=toAr(a.numberInSurah);sp.appendChild(num);sp.appendChild(document.createTextNode(" "));attachLongPress(sp,()=>openAyahSheet(idx,sheetSurah));box.appendChild(sp)})});return;
   }
   let start=0,end=surah.ayahs.length;
   if(mushafView==="page"){start=quranPageIndex*15;end=Math.min(start+15,surah.ayahs.length);$("reader").classList.add("pageMode")}else $("reader").classList.remove("pageMode");
-  if(mushafView==="page"){const controls=document.createElement("div");controls.className="pageControls";const prev=document.createElement("button");prev.textContent="السابق";prev.disabled=quranPageIndex===0;prev.onclick=()=>{quranPageIndex=Math.max(0,quranPageIndex-1);renderAyat()};const next=document.createElement("button");next.textContent="التالي";next.disabled=end>=surah.ayahs.length;next.onclick=()=>{quranPageIndex++;renderAyat()};controls.append(prev,next);box.appendChild(controls)}
+  if(mushafView==="page"){const controls=document.createElement("div");controls.className="pageControls";const prev=document.createElement("button");prev.textContent=tr("previous");prev.disabled=quranPageIndex===0;prev.onclick=()=>{quranPageIndex=Math.max(0,quranPageIndex-1);renderAyat()};const next=document.createElement("button");next.textContent=tr("next");next.disabled=end>=surah.ayahs.length;next.onclick=()=>{quranPageIndex++;renderAyat()};controls.append(prev,next);box.appendChild(controls)}
   if(mushafView==="page" && !box.dataset.swipeBound){let sx=0;box.addEventListener("touchstart",e=>{sx=e.changedTouches[0].screenX},{passive:true});box.addEventListener("touchend",e=>{const dx=e.changedTouches[0].screenX-sx;if(Math.abs(dx)>55){if(dx<0&&quranPageIndex*15+15<surah.ayahs.length)quranPageIndex++;else if(dx>0)quranPageIndex=Math.max(0,quranPageIndex-1);renderAyat()}},{passive:true});box.dataset.swipeBound="1"}
   surah.ayahs.slice(start,end).forEach((a, localI) => {const i=start+localI;
     const sp = document.createElement("span");
@@ -359,21 +395,21 @@ function buildSheet(title, onPick, current){
   openSheet();
 }
 
-function openAyahSheet(i){
-  const a = surah.ayahs[i];
+function openAyahSheet(i, sourceSurah = surah){
+  const a = sourceSurah.ayahs[i];
   $("sheetTitle").textContent = `الآية ${toAr(a.n)}`;
   const l = $("sheetList"); l.innerHTML = "";
   const b1 = document.createElement("button"); b1.className = "rc"; b1.textContent = "📖 تفسير";
-  b1.onclick = () => openTafsir(i); l.appendChild(b1);
+  b1.onclick = () => openTafsir(i, sourceSurah); l.appendChild(b1);
   const row = document.createElement("div"); row.style.cssText = "display:flex;gap:8px;margin-bottom:8px";
   const b2 = document.createElement("button"); b2.className = "rc"; b2.style.cssText = "flex:1;margin:0;width:auto";
   b2.innerHTML = `🎙️ اختر القارئ<br><small style="color:var(--mute)">${recName(reciter)} · اضغط للتشغيل</small>`;
-  b2.onclick = () => { closeSheet(); playFrom(i); };
+  b2.onclick = () => { closeSheet(); if(sourceSurah.number!==surah.number){ openSurah(sourceSurah.number).then(()=>playFrom(i)); } else playFrom(i); };
   const b3 = document.createElement("button"); b3.className = "rc"; b3.style.cssText = "width:56px;margin:0;text-align:center"; b3.textContent = "▾";
   const list = document.createElement("div"); list.style.display = "none";
   RECITERS.forEach(r => {
     const rb = document.createElement("button"); rb.className = "rc" + (r.id === reciter ? " on" : ""); rb.textContent = r.name;
-    rb.onclick = () => { reciter = r.id; store.set("reciter", r.id); closeSheet(); playFrom(i); };
+    rb.onclick = () => { reciter = r.id; store.set("reciter", r.id); closeSheet(); if(sourceSurah.number!==surah.number){ openSurah(sourceSurah.number).then(()=>playFrom(i)); } else playFrom(i); };
     list.appendChild(rb);
   });
   b3.onclick = () => { const o = list.style.display === "none"; list.style.display = o ? "block" : "none"; b3.textContent = o ? "▴" : "▾"; };
@@ -729,7 +765,7 @@ function showCats(){
   const draw = q => {
     wrap.innerHTML = "";
     curList.filter(c => !q || c.name.includes(q)).forEach(c => {
-      const cw=document.createElement("div");cw.className="catwrap";const b=document.createElement("button");b.className="cat";b.textContent=c.name;
+      const cw=document.createElement("div");cw.className="catwrap";const b=document.createElement("button");b.className="cat";b.textContent=catName(c.name);
       b.onclick=()=>c.custom==="times"?showTimes():c.custom==="qibla"?showQibla():c.custom?showReminders():showItems(c);cw.appendChild(b);
       if(c.items&&c.items.length){const track=document.createElement("div");track.className="progressTrack";const fill=document.createElement("div");fill.className="progressFill";fill.style.width=catPct(c)+"%";track.appendChild(fill);cw.appendChild(track)}wrap.appendChild(cw);
     });
@@ -791,7 +827,7 @@ function showItems(cat){
     const fid=cat.name+":"+idx;const number=document.createElement("div");number.className="dknum";number.textContent=(appLang==="ar"?"الذكر رقم "+toAr(idx+1):"Dhikr "+(idx+1));d.appendChild(number);
     const heart=document.createElement("button");heart.className="favbtn"+(favorites.some(x=>x.id===fid)?" on":"");heart.textContent=favorites.some(x=>x.id===fid)?"♥":"♡";heart.onclick=e=>{e.stopPropagation();const at=favorites.findIndex(x=>x.id===fid);if(at>=0)favorites.splice(at,1);else favorites.push({id:fid,cat:cat.name,item:it});store.set("adhkarFavorites",favorites);heart.classList.toggle("on",at<0);heart.textContent=at<0?"♥":"♡"};d.appendChild(heart);
     if(it.f) d.insertAdjacentHTML("beforeend", figSvg(it.f));
-    if(it.h) d.insertAdjacentHTML("beforeend", `<div class="h">${it.h}</div>`);
+    if(it.h) d.insertAdjacentHTML("beforeend", `<div class="h">${appLang==="en"?translateAdhkarHint(it.h):it.h}</div>`);
     if(it.n){ const n = document.createElement("div"); n.className = "nt"; n.textContent = it.n; d.appendChild(n); }
     if(it.pre){ const p = document.createElement("div"); p.className = "nt"; p.style.cssText = "color:var(--gold);font-family:Amiri,serif;font-size:18px"; p.textContent = it.pre; d.appendChild(p); }
     let body = null;
@@ -802,6 +838,7 @@ function showItems(cat){
         fetchQ(it.q).then(x => body.textContent = x).catch(() => body.textContent = "تعذّر تحميل الآيات (يحتاج إنترنت أول مرة)");
       } else body.textContent = it.t;
       d.appendChild(body);
+      if(appLang==="en" && cat===TASBIH_LIST[0]){const en=document.createElement("div");en.className="englishMeaning";en.textContent=tasbihMeaning(it.t);d.appendChild(en)}
     }
     let tap = null;
     if(!it.nocnt){
@@ -946,14 +983,14 @@ async function fetchMadinah(n){
 }
 function setMushaf(m){ cfg.mushaf = m; saveCfg(); closeSheet(); if(surah) openSurah(surah.number); }
 function openSettings(){
-  $("sheetTitle").textContent = "الإعدادات";
+  $("sheetTitle").textContent = tr("settingsTitle");
   const l = $("sheetList"); l.innerHTML = "";
   const sec = t => { const h = document.createElement("div"); h.textContent = t; h.style.cssText = "color:var(--gold);font-size:13px;margin:12px 0 6px"; l.appendChild(h); };
   const btn = (t, on, fn) => { const b = document.createElement("button"); b.className = "rc" + (on ? " on" : ""); b.textContent = t; b.onclick = fn; l.appendChild(b); };
-  sec("طريقة عرض المصحف");
-  btn("كل سورة منفصلة (الوضع الحالي)",mushafView==="surah",()=>{mushafView="surah";store.set("mushafView",mushafView);openSettings()});
-  btn("السور متتابعة مع فواصل مزخرفة",mushafView==="continuous",()=>{mushafView="continuous";store.set("mushafView",mushafView);openSettings()});
-  btn("صفحات تُقلب بالسحب",mushafView==="page",()=>{mushafView="page";store.set("mushafView",mushafView);openSettings()});
+  sec(appLang==="en"?"Quran Display Mode":"طريقة عرض المصحف");
+  btn(tr("surahMode"),mushafView==="surah",()=>{mushafView="surah";store.set("mushafView",mushafView);openSettings()});
+  btn(tr("continuousMode"),mushafView==="continuous",()=>{mushafView="continuous";store.set("mushafView",mushafView);openSettings()});
+  btn(tr("pageMode"),mushafView==="page",()=>{mushafView="page";store.set("mushafView",mushafView);openSettings()});
   sec("المصحف");
   btn("المصحف العثماني (الحالي)", cfg.mushaf === "uthmani", () => setMushaf("uthmani"));
   btn("مصحف المدينة (مجمع الملك فهد)", cfg.mushaf === "madinah", () => setMushaf("madinah"));
@@ -1388,7 +1425,7 @@ async function openSurahPicker(){
   SURAHS.forEach(s => {
     const b = document.createElement("button");
     b.className = "rc" + (surah && surah.number === s.number ? " on" : "");
-    b.textContent = `${toAr(s.number)}. ${s.name}`;
+    b.textContent = `${toAr(s.number)}. ${surahNameEnglish(s.number,s.name)}`;
     b.onclick = () => { closeSheet(); stopAll(); openSurah(s.number); };
     l.appendChild(b);
   });
@@ -1580,52 +1617,67 @@ addEventListener("resize", setInsets);
 
 
 let appLang=store.get("appLang","ar"), favorites=store.get("adhkarFavorites",[]), adhkarProgress=store.get("adhkarProgress",{}), mushafView=store.get("mushafView","surah");
-const UI={ar:{home:"الرئيسية",settings:"الإعدادات",about:"حول التطبيق",favorites:"المفضلة",language:"اللغة",done:"تم"},en:{home:"Home",settings:"Settings",about:"About",favorites:"Favorites",language:"Language",done:"Done",quran:"Quran",adhkar:"Adhkar",tasbih:"Tasbih",prayer:"Prayer",times:"Prayer Times",qibla:"Qibla",reminders:"Reminders",widget:"Prayer Widget"}};
+const UI={ar:{home:"الرئيسية",settings:"الإعدادات",about:"حول التطبيق",favorites:"المفضلة",language:"اللغة",done:"تم",quran:"القرآن الكريم",adhkar:"الأذكار",tasbih:"سَبِّحْ",prayer:"الصلاة",prayerTimes:"مواقيت الصلاة",qibla:"القبلة",ramadan:"رمضان",duas:"الأدعية",names:"أسماء الله الحسنى",browseQuran:"تصفح سور القرآن",nextPrayer:"الصلاة القادمة",loading:"جاري حساب المواقيت…",allTimes:"عرض جميع المواقيت",morning:"أذكار الصباح",evening:"أذكار المساء",sleep:"أذكار النوم",wake:"أذكار الاستيقاظ",afterPrayer:"أذكار بعد الصلاة",bathroom:"دخول الخلاء والخروج منه",homeMosque:"المنزل والمسجد",wuduFoodTravel:"الوضوء والطعام والسفر",tasbihTitle:"التسابيح",meccan:"مكية",medinan:"مدنية",ayah:"آية",settingsTitle:"الإعدادات",surahMode:"كل سورة منفصلة (الوضع الحالي)",continuousMode:"السور متتابعة مع فواصل مزخرفة",pageMode:"صفحات تُقلب بالسحب",previous:"السابق",next:"التالي",noFavorites:"لا توجد أذكار محفوظة في المفضلة بعد."},en:{home:"Home",settings:"Settings",about:"About",favorites:"Favorites",language:"Language",done:"Done",quran:"Quran",adhkar:"Adhkar",tasbih:"Tasbih",prayer:"Prayer",prayerTimes:"Prayer Times",qibla:"Qibla",ramadan:"Ramadan",duas:"Daily Duas",names:"99 Names of Allah",browseQuran:"Browse Quran Surahs",nextPrayer:"Next Prayer",loading:"Calculating prayer times…",allTimes:"All prayer times",morning:"Morning Adhkar",evening:"Evening Adhkar",sleep:"Before Sleep",wake:"Upon Waking",afterPrayer:"After Prayer",bathroom:"Entering and Leaving the Bathroom",homeMosque:"Home and Mosque",wuduFoodTravel:"Wudu, Food and Travel",tasbihTitle:"Tasbih",meccan:"Meccan",medinan:"Medinan",ayah:"Ayah",settingsTitle:"Settings",surahMode:"Separate Surahs (default)",continuousMode:"All Surahs with decorative dividers",pageMode:"Swipeable Pages",previous:"Previous",next:"Next",noFavorites:"No saved adhkar yet."}};
 const tr=k=>(UI[appLang]||UI.ar)[k]||k;
-function applyLanguage(){document.documentElement.lang=appLang;document.documentElement.dir=appLang==="en"?"ltr":"rtl";$("navHome").lastElementChild.textContent=tr("home");$("navSettings").lastElementChild.textContent=tr("settings");$("navAbout").lastElementChild.textContent=tr("about");const names={"القرآن":"quran","الأذكار":"adhkar","سَبِّحْ":"tasbih","الصلاة":"prayer","المواقيت":"times","القبلة":"qibla","التذكيرات":"reminders","ودجت المواقيت":"widget","المفضلة":"favorites"};document.querySelectorAll(".mcard").forEach(el=>{const raw=el.textContent.trim();const key=names[raw];if(key)el.lastChild.textContent=tr(key)});}
+const SURAH_EN=["Al-Fatihah","Al-Baqarah","Ali 'Imran","An-Nisa","Al-Ma'idah","Al-An'am","Al-A'raf","Al-Anfal","At-Tawbah","Yunus","Hud","Yusuf","Ar-Ra'd","Ibrahim","Al-Hijr","An-Nahl","Al-Isra","Al-Kahf","Maryam","Ta-Ha","Al-Anbiya","Al-Hajj","Al-Mu'minun","An-Nur","Al-Furqan","Ash-Shu'ara","An-Naml","Al-Qasas","Al-Ankabut","Ar-Rum","Luqman","As-Sajdah","Al-Ahzab","Saba","Fatir","Ya-Sin","As-Saffat","Sad","Az-Zumar","Ghafir","Fussilat","Ash-Shura","Az-Zukhruf","Ad-Dukhan","Al-Jathiyah","Al-Ahqaf","Muhammad","Al-Fath","Al-Hujurat","Qaf","Adh-Dhariyat","At-Tur","An-Najm","Al-Qamar","Ar-Rahman","Al-Waqi'ah","Al-Hadid","Al-Mujadilah","Al-Hashr","Al-Mumtahanah","As-Saff","Al-Jumu'ah","Al-Munafiqun","At-Taghabun","At-Talaq","At-Tahrim","Al-Mulk","Al-Qalam","Al-Haqqah","Al-Ma'arij","Nuh","Al-Jinn","Al-Muzzammil","Al-Muddaththir","Al-Qiyamah","Al-Insan","Al-Mursalat","An-Naba","An-Nazi'at","Abasa","At-Takwir","Al-Infitar","Al-Mutaffifin","Al-Inshiqaq","Al-Buruj","At-Tariq","Al-A'la","Al-Ghashiyah","Al-Fajr","Al-Balad","Ash-Shams","Al-Layl","Ad-Duha","Ash-Sharh","At-Tin","Al-Alaq","Al-Qadr","Al-Bayyinah","Az-Zalzalah","Al-Adiyat","Al-Qari'ah","At-Takathur","Al-Asr","Al-Humazah","Al-Fil","Quraysh","Al-Ma'un","Al-Kawthar","Al-Kafirun","An-Nasr","Al-Masad","Al-Ikhlas","Al-Falaq","An-Nas"];
+function surahNameEnglish(n,ar){return appLang==="en"?(SURAH_EN[n-1]||ar):ar}
+const CAT_EN={"أذكار الصباح":"Morning Adhkar","أذكار المساء":"Evening Adhkar","أذكار النوم":"Before Sleep","أذكار الاستيقاظ":"Upon Waking","أذكار بعد الصلاة":"After Prayer","دخول الخلاء والخروج منه":"Entering and Leaving the Bathroom","المنزل والمسجد":"Home and Mosque","الوضوء والطعام والسفر":"Wudu, Food and Travel","التسابيح":"Tasbih","الفرائض":"Obligatory Pr prayers","السنن":"Sunnah Prayers"};
+function catName(name){return appLang==="en"?(CAT_EN[name]||name):name}
+function translateAdhkarHint(t){const m={"عند الدخول":"When entering","عند الخروج":"When leaving","عند وضع الجنب":"When lying down","تمام المائة":"To complete one hundred","دخول المنزل":"Entering the home","الخروج من المنزل":"Leaving the home","دخول المسجد":"Entering the mosque","الخروج من المسجد":"Leaving the mosque","بعد الوضوء":"After Wudu","قبل الطعام":"Before eating","بعد الطعام":"After eating","ركوب الدابة أو السيارة":"When riding or travelling"};return m[t]||t}
+function tasbihMeaning(t){const m={"سُبْحَانَ اللَّهِ":"Glory be to Allah.","سُبْحَانَ اللَّهِ وَبِحَمْدِهِ":"Glory and praise be to Allah.","سُبْحَانَ اللَّهِ وَالْحَمْدُ لِلَّهِ":"Glory be to Allah, and praise be to Allah.","سُبْحَانَ اللَّهِ الْعَظِيمِ وَبِحَمْدِهِ":"Glory and praise be to Allah, the Magnificent.","لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ":"There is no god but Allah alone, with no partner. His is the dominion and praise, and He has power over all things.","أَسْتَغْفِرُ اللَّهَ":"I seek Allah’s forgiveness.","اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ":"O Allah, send blessings and peace upon our Prophet Muhammad."};return m[t]||""}
+function applyLanguage(){document.documentElement.lang=appLang;document.documentElement.dir=appLang==="en"?"ltr":"rtl";$("navHome").lastElementChild.textContent=tr("home");$("navSettings").lastElementChild.textContent=tr("settings");$("navAbout").lastElementChild.textContent=tr("about");$("title").textContent=appLang==="en"?"The Holy Quran":"القرآن الكريم";document.querySelectorAll("[data-i18n]").forEach(el=>el.textContent=tr(el.dataset.i18n));$("todayLabel").textContent=appLang==="en"?"🕌 Prayer Times":"🕌 مواقيت الصلاة";$("nextLabel").textContent=tr("nextPrayer");$("allPrayerTimes").textContent=tr("allTimes")+(appLang==="en"?" →":" ←");$("openSurahList").querySelector("span").textContent=tr("browseQuran");if($('surahList').children.length)renderSurahListLanguage();if($('reader').style.display!=="none"&&surah){$('surahBarName').textContent=surahNameEnglish(surah.number,surah.name);renderAyat()}if($('adhkar').style.display!=="none"){if(!adhkarInItems&&curList)showCats();else if(adhkarInItems&&curList&&curList.items)showItems(curList)} }
+function renderSurahListLanguage(){document.querySelectorAll("#surahList .surah").forEach((el,i)=>{const nm=el.querySelector(".nm");if(nm&&SURAHS[i])nm.textContent=surahNameEnglish(i+1,SURAHS[i].name);const meta=el.querySelector(".meta");if(meta&&SURAHS[i])meta.textContent=(appLang==="en"?SURAHS[i].numberOfAyahs+" Ayahs · "+(SURAHS[i].revelationType==="Meccan"?"Meccan":"Medinan"):toAr(SURAHS[i].numberOfAyahs)+" آية · "+(SURAHS[i].revelationType==="Meccan"?"مكية":"مدنية"))})}
 function catPct(c){let n=0;c.items.forEach((it,i)=>{if(adhkarProgress[c.name+":"+i]===0)n++});return Math.round(n/c.items.length*100)||0}
-function showFavorites(){remoteActive=false;$("home").style.display="none";$("reader").style.display="none";$("adhkar").style.display="block";$("fab").style.display="none";$("gearBtn").style.display="none";$("title").textContent=tr("favorites");const box=$("adhkar");box.innerHTML="";if(!favorites.length){box.innerHTML='<div class="dk" style="text-align:center">لا توجد أذكار محفوظة في المفضلة بعد.</div>';return}favorites.forEach(f=>{const d=document.createElement("div");d.className="dk";const h=document.createElement("button");h.className="favbtn on";h.textContent="♥";h.onclick=()=>{favorites=favorites.filter(x=>x.id!==f.id);store.set("adhkarFavorites",favorites);showFavorites()};d.appendChild(h);const label=document.createElement("div");label.className="dknum";label.textContent=f.cat;d.appendChild(label);const tx=document.createElement("div");tx.className="dt";tx.textContent=f.item.t||"";d.appendChild(tx);box.appendChild(d)})}
+function showFavorites(){remoteActive=false;$("home").style.display="none";$("reader").style.display="none";$("adhkar").style.display="block";$("fab").style.display="none";$("gearBtn").style.display="none";$("title").textContent=tr("favorites");const box=$("adhkar");box.innerHTML="";if(!favorites.length){box.innerHTML=`<div class="dk" style="text-align:center">${tr("noFavorites")}</div>`;return}favorites.forEach(f=>{const d=document.createElement("div");d.className="dk";const h=document.createElement("button");h.className="favbtn on";h.textContent="♥";h.onclick=()=>{favorites=favorites.filter(x=>x.id!==f.id);store.set("adhkarFavorites",favorites);showFavorites()};d.appendChild(h);const label=document.createElement("div");label.className="dknum";label.textContent=catName(f.cat);d.appendChild(label);const tx=document.createElement("div");tx.className="dt";tx.textContent=f.item.t||"";d.appendChild(tx);box.appendChild(d)})}
 function openLanguagePicker(){$("sheetTitle").textContent=tr("language");const l=$("sheetList");l.innerHTML="";[["العربية","ar"],["English","en"]].forEach(([name,code])=>{const b=document.createElement("button");b.className="rc"+(appLang===code?" on":"");b.textContent=name;b.onclick=()=>{appLang=code;store.set("appLang",code);applyLanguage();closeSheet()};l.appendChild(b)});openSheet()}
-function showAbout(){goHome();$("home").style.display="none";$("adhkar").style.display="block";$("title").textContent=tr("about");$("adhkar").innerHTML='<div id="aboutPanel"><div style="font-size:48px">🕌</div><h2>القرآن الكريم</h2><p>تطبيق القرآن الكريم والأذكار والعبادات اليومية.</p><p class="ver">'+APP_VER+'</p></div>'}
+function showAbout(){goHome();$("home").style.display="none";$("adhkar").style.display="block";$("title").textContent=tr("about");$("adhkar").innerHTML=appLang==="en"?`<div id="aboutPanel"><div style="font-size:48px">🕌</div><h2>The Holy Quran</h2><p>A Quran, adhkar and daily worship application.</p><p class="ver">${APP_VER}</p></div>`:`<div id="aboutPanel"><div style="font-size:48px">🕌</div><h2>القرآن الكريم</h2><p>تطبيق القرآن الكريم والأذكار والعبادات اليومية.</p><p class="ver">${APP_VER}</p></div>`}
 
-// ===== قائمة الأقسام (☰) =====
+// ===== التنقل والواجهة الرئيسية =====
 function goHome(){
   stopAll(); stopQibla();
-  $("reader").style.display = "none"; $("adhkar").style.display = "none";
-  $("home").style.display = "block"; $("gearBtn").style.display = "none";
-  $("fab").style.display = "grid"; $("back").style.display = "none";
-  $("title").textContent = "القرآن الكريم"; $("bar").classList.remove("on");
+  $("reader").style.display="none"; $("adhkar").style.display="none";
+  $("home").style.display="block"; $("home").classList.remove("quranBrowse"); $("gearBtn").style.display="none";
+  $("fab").style.display="grid"; $("back").style.display="none";
+  $("title").textContent=appLang==="en"?"The Holy Quran":"القرآن الكريم"; $("bar").classList.remove("on");
+  if(dashboardTimer) clearInterval(dashboardTimer); updatePrayerDashboard();
 }
-const MENU = [
-  ["📖", "القرآن", () => goHome()],
-  ["📿", "الأذكار", () => openSection(ADHKAR, "الأذكار")],
-  ["📿", "سَبِّحْ", () => openSection(TASBIH_LIST, "سَبِّحْ")],
-  ["❤️", "المفضلة", () => showFavorites()],
-  ["🌐", "اللغة / Language", () => openLanguagePicker()],
-  ["🕌", "الصلاة", () => openSection(PRAYER, "الصلاة")],
-  ["🕐", "المواقيت", () => { openSection(PRAYER, "الصلاة"); showTimes(); }],
-  ["🧭", "القبلة", () => { openSection(PRAYER, "الصلاة"); showQibla(); }],
-  ["🔔", "التذكيرات", () => { openSection(PRAYER, "الصلاة"); showReminders(); }],
-  ["📌", "ودجت المواقيت", () => openWidgetPicker()]
-];
-(function(){
-  const g = $("mgrid");
-  MENU.forEach(([ic, nm, fn]) => {
-    const b = document.createElement("button"); b.className = "mcard";
-    b.innerHTML = `<span>${ic}</span>${nm}`;
-    b.onclick = () => { $("menu").classList.remove("open"); fn(); };
-    g.appendChild(b);
-  });
-  $("menuBtn").onclick = () => { setHH(); $("menu").classList.toggle("open"); };
-  $("menu").onclick = e => { if(e.target.id === "menu") $("menu").classList.remove("open"); };
-})();
+function openDashboardTile(key){
+  if(key==="quran"){$("home").classList.add("quranBrowse");return;}
+  if(key==="adhkar"){openSection(ADHKAR,tr("adhkar"));return;}
+  if(key==="tasbih"){openSection(TASBIH_LIST,tr("tasbih"));return;}
+  if(key==="favorites"){showFavorites();return;}
+  if(key==="prayer"){openSection(PRAYER,tr("prayer"));showTimes();return;}
+  if(key==="qibla"){openSection(PRAYER,tr("prayer"));showQibla();return;}
+  if(key==="duas"){openSection(ADHKAR,tr("duas"));return;}
+  if(key==="ramadan"){openSection(ADHKAR,tr("ramadan"));return;}
+  if(key==="names"){openSection(ADHKAR,tr("names"));return;}
+}
+document.querySelectorAll(".homeTile").forEach(b=>b.addEventListener("click",()=>openDashboardTile(b.dataset.go)));
+$("openSurahList").onclick=()=>{$("home").classList.add("quranBrowse");window.scrollTo(0,0)};
+$("allPrayerTimes").onclick=()=>openDashboardTile("prayer");
+let dashboardTimer=null, dashboardData=null;
+async function updatePrayerDashboard(){
+  try{
+    if(!dashboardData){const info=await loadDays();dashboardData=info.days;}
+    const now=new Date(),today=dashboardData.find(d=>d.date.gregorian.date===dayKey(now));if(!today)return;
+    const hijri=today.date.hijri||{};$("hijriToday").textContent=hijri.day?`${toAr(hijri.day)} ${hijri.month&&hijri.month.ar||""} ${toAr(hijri.year||"")} هـ`:"";
+    let next=null,nk=null;for(const [k] of PT_NAMES){if(k==="Sunrise")continue;const t=toDate(today.date.gregorian.date,today.timings[k]);if(t>now){next=t;nk=k;break}}
+    if(!next){const tomorrow=new Date(now.getTime()+86400000),nd=dashboardData.find(d=>d.date.gregorian.date===dayKey(tomorrow));next=nd?toDate(nd.date.gregorian.date,nd.timings.Fajr):new Date(toDate(today.date.gregorian.date,today.timings.Fajr).getTime()+86400000);nk="Fajr"}
+    const diff=Math.max(0,Math.floor((next-now)/1000)),hh=Math.floor(diff/3600),mm=Math.floor(diff%3600/60),ss=diff%60;
+    const name=PRAYER_AR[nk]||nk;const en={Fajr:"Fajr",Dhuhr:"Dhuhr",Asr:"Asr",Maghrib:"Maghrib",Isha:"Isha"}[nk]||name;
+    $("nextPrayerName").textContent=appLang==="en"?en:name;$("prayerCountdown").textContent=`${String(hh).padStart(2,"0")}:${String(mm).padStart(2,"0")}:${String(ss).padStart(2,"0")}`;
+    const [ph,pm]=today.timings[nk].slice(0,5).split(":").map(Number);$("nextPrayerTime").textContent=(appLang==="en"?"At ":"موعد الصلاة ")+fmt12(ph,pm);
+  }catch(e){$("nextPrayerName").textContent=appLang==="en"?"Prayer times unavailable":"تعذّر تحميل المواقيت";$("prayerCountdown").textContent="--:--:--"}
+}
+function startDashboardClock(){if(dashboardTimer)clearInterval(dashboardTimer);dashboardData=null;updatePrayerDashboard();dashboardTimer=setInterval(updatePrayerDashboard,1000)}
+startDashboardClock();
 
 // ===== التفسير =====
 const TAFSIRS = [["ar.muyassar", "الميسر"], ["ar.jalalayn", "الجلالين"], ["ar.qurtubi", "القرطبي"], ["ar.baghawi", "البغوي"], ["ar.waseet", "الوسيط"]];
 let tafsirEd = store.get("tafsir", "ar.muyassar");
-async function openTafsir(i){
-  const a = surah.ayahs[i];
-  $("sheetTitle").textContent = `تفسير ${surah.name} · آية ${toAr(a.n)}`;
+async function openTafsir(i, sourceSurah = surah){
+  const a = sourceSurah.ayahs[i];
+  $("sheetTitle").textContent = `${appLang==="en"?"Tafsir":"تفسير"} ${surahNameEnglish(sourceSurah.number,sourceSurah.name)} · ${appLang==="en"?"Ayah":"آية"} ${toAr(a.n)}`;
   const l = $("sheetList"); l.innerHTML = "";
   const ay = document.createElement("div");
   ay.style.cssText = "font-family:Amiri,serif;font-size:22px;line-height:2;margin-bottom:8px";
@@ -1642,7 +1694,7 @@ async function openTafsir(i){
   const tx = document.createElement("div"); tx.style.cssText = "font-size:17px;line-height:2.1"; tx.textContent = "جاري تحميل التفسير…"; l.appendChild(tx);
   openSheet();
   try{
-    const j = await cachedJSON(`${API}/surah/${surah.number}/${tafsirEd}`);
+    const j = await cachedJSON(`${API}/surah/${sourceSurah.number}/${tafsirEd}`);
     const t = j.data.ayahs.find(x => x.numberInSurah === a.n);
     tx.textContent = t ? t.text : "لا يوجد تفسير لهذه الآية في هذا الكتاب.";
   }catch(e){
