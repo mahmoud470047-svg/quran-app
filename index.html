@@ -550,19 +550,30 @@ function updateBar(){
 
 // ===== رجوع =====
 $("back").onclick = () => {
-  if($("adhkar").style.display === "block" && $("title").textContent===tr("tasbih") && document.querySelector(".tasbihCounter")){ showTasbihMenu(); return; }
-  if($("adhkar").style.display === "block" && adhkarInItems){ showCats(); return; }
-  // لا تفرض الرجوع إلى قائمة الأذكار عند الخروج من أي قسم؛ ارجع إلى الشاشة السابقة (الرئيسية).
+  // الرجوع من عدّاد السِّبحة إلى قائمة التسابيح.
+  if ($("adhkar").style.display === "block" && document.querySelector(".tasbihCounter")) {
+    showTasbihMenu();
+    return;
+  }
+  // الرجوع من شاشة تفاصيل الذكر إلى قائمة الأذكار الخاصة بها فقط.
+  // لا تستخدم قيمة adhkarInItems وحدها؛ فقد تبقى مفعّلة بعد الانتقال لقسم آخر.
+  if ($("adhkar").style.display === "block" && curList === ADHKAR && adhkarInItems) {
+    showCats();
+    return;
+  }
+  // أيقونات الصفحة الرئيسية (ومنها الصلاة ومواقيت الصلاة) ترجع دائمًا للرئيسية.
   stopAll();
   stopQibla();
   $("reader").style.display = "none";
   $("adhkar").style.display = "none";
   $("home").style.display = "block";
+  $("home").classList.remove("quranBrowse");
   $("gearBtn").style.display = "none";
   $("fab").style.display = "grid";
   $("back").style.display = "none";
-  $("title").textContent = "القرآن الكريم";
+  $("title").textContent = appLang === "en" ? "The Holy Quran" : "القرآن الكريم";
   $("bar").classList.remove("on");
+  updatePrayerDashboard();
 };
 
 // ===== الزر العائم (قائمة السور فقط): الانتقال لموضع التوقف =====
