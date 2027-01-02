@@ -151,7 +151,6 @@ body{padding-bottom:calc(var(--sb,0px) + 62px)}
       <button class="homeTile" data-go="prayer"><span>🕋</span><b data-i18n="prayerTimes">مواقيت الصلاة</b></button>
       <button class="homeTile" data-go="qibla"><span>🧭</span><b data-i18n="qibla">القبلة</b></button>
       <button class="homeTile" data-go="ramadan"><span>🌙</span><b data-i18n="ramadan">رمضان</b></button>
-      <button class="homeTile" data-go="duas"><span>🤲</span><b data-i18n="duas">الأدعية</b></button>
       <button class="homeTile" data-go="quran"><span>📖</span><b data-i18n="quran">القرآن الكريم</b></button>
       <button class="homeTile" data-go="tasbih"><span>📿</span><b data-i18n="tasbih">سَبِّحْ</b></button>
       <button class="homeTile" data-go="adhkar"><span>📿</span><b data-i18n="adhkar">الأذكار</b></button>
@@ -987,6 +986,9 @@ function openSettings(){
   const l = $("sheetList"); l.innerHTML = "";
   const sec = t => { const h = document.createElement("div"); h.textContent = t; h.style.cssText = "color:var(--gold);font-size:13px;margin:12px 0 6px"; l.appendChild(h); };
   const btn = (t, on, fn) => { const b = document.createElement("button"); b.className = "rc" + (on ? " on" : ""); b.textContent = t; b.onclick = fn; l.appendChild(b); };
+  sec(tr("language"));
+  btn(appLang === "ar" ? "العربية ✓" : "العربية", appLang === "ar", () => { appLang = "ar"; store.set("appLang", appLang); applyLanguage(); openSettings(); });
+  btn(appLang === "en" ? "English ✓" : "English", appLang === "en", () => { appLang = "en"; store.set("appLang", appLang); applyLanguage(); openSettings(); });
   sec(appLang==="en"?"Quran Display Mode":"طريقة عرض المصحف");
   btn(tr("surahMode"),mushafView==="surah",()=>{mushafView="surah";store.set("mushafView",mushafView);openSettings()});
   btn(tr("continuousMode"),mushafView==="continuous",()=>{mushafView="continuous";store.set("mushafView",mushafView);openSettings()});
@@ -1625,12 +1627,95 @@ const CAT_EN={"أذكار الصباح":"Morning Adhkar","أذكار المسا�
 function catName(name){return appLang==="en"?(CAT_EN[name]||name):name}
 function translateAdhkarHint(t){const m={"عند الدخول":"When entering","عند الخروج":"When leaving","عند وضع الجنب":"When lying down","تمام المائة":"To complete one hundred","دخول المنزل":"Entering the home","الخروج من المنزل":"Leaving the home","دخول المسجد":"Entering the mosque","الخروج من المسجد":"Leaving the mosque","بعد الوضوء":"After Wudu","قبل الطعام":"Before eating","بعد الطعام":"After eating","ركوب الدابة أو السيارة":"When riding or travelling"};return m[t]||t}
 function tasbihMeaning(t){const m={"سُبْحَانَ اللَّهِ":"Glory be to Allah.","سُبْحَانَ اللَّهِ وَبِحَمْدِهِ":"Glory and praise be to Allah.","سُبْحَانَ اللَّهِ وَالْحَمْدُ لِلَّهِ":"Glory be to Allah, and praise be to Allah.","سُبْحَانَ اللَّهِ الْعَظِيمِ وَبِحَمْدِهِ":"Glory and praise be to Allah, the Magnificent.","لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ":"There is no god but Allah alone, with no partner. His is the dominion and praise, and He has power over all things.","أَسْتَغْفِرُ اللَّهَ":"I seek Allah’s forgiveness.","اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ":"O Allah, send blessings and peace upon our Prophet Muhammad."};return m[t]||""}
-function applyLanguage(){document.documentElement.lang=appLang;document.documentElement.dir=appLang==="en"?"ltr":"rtl";$("navHome").lastElementChild.textContent=tr("home");$("navSettings").lastElementChild.textContent=tr("settings");$("navAbout").lastElementChild.textContent=tr("about");$("title").textContent=appLang==="en"?"The Holy Quran":"القرآن الكريم";document.querySelectorAll("[data-i18n]").forEach(el=>el.textContent=tr(el.dataset.i18n));$("todayLabel").textContent=appLang==="en"?"🕌 Prayer Times":"🕌 مواقيت الصلاة";$("nextLabel").textContent=tr("nextPrayer");$("allPrayerTimes").textContent=tr("allTimes")+(appLang==="en"?" →":" ←");$("openSurahList").querySelector("span").textContent=tr("browseQuran");if($('surahList').children.length)renderSurahListLanguage();if($('reader').style.display!=="none"&&surah){$('surahBarName').textContent=surahNameEnglish(surah.number,surah.name);renderAyat()}if($('adhkar').style.display!=="none"){if(!adhkarInItems&&curList)showCats();else if(adhkarInItems&&curList&&curList.items)showItems(curList)} }
+function applyLanguage(){
+  const activeTitle=$("title").textContent;
+  const adhkarVisible=$("adhkar").style.display!=="none";
+  const readerVisible=$("reader").style.display!=="none";
+  document.documentElement.lang=appLang;document.documentElement.dir=appLang==="en"?"ltr":"rtl";
+  $("navHome").lastElementChild.textContent=tr("home");$("navSettings").lastElementChild.textContent=tr("settings");$("navAbout").lastElementChild.textContent=tr("about");
+  if(!adhkarVisible&&!readerVisible) $("title").textContent=appLang==="en"?"The Holy Quran":"القرآن الكريم";
+  document.querySelectorAll("[data-i18n]").forEach(el=>el.textContent=tr(el.dataset.i18n));
+  $("todayLabel").textContent=appLang==="en"?"🕌 Prayer Times":"🕌 مواقيت الصلاة";$("nextLabel").textContent=tr("nextPrayer");$("allPrayerTimes").textContent=tr("allTimes")+(appLang==="en"?" →":" ←");$("openSurahList").querySelector("span").textContent=tr("browseQuran");
+  if($("surahList").children.length)renderSurahListLanguage();
+  if(readerVisible&&surah){$("surahBarName").textContent=surahNameEnglish(surah.number,surah.name);renderAyat()}
+  if(adhkarVisible){
+    if(activeTitle===UI.ar.ramadan||activeTitle===UI.en.ramadan)showRamadan();
+    else if(activeTitle===UI.ar.names||activeTitle===UI.en.names)showNames();
+    else if(activeTitle===UI.ar.favorites||activeTitle===UI.en.favorites)showFavorites();
+    else if(!adhkarInItems&&curList)showCats();
+    else if(adhkarInItems&&curList&&curList.items)showItems(curList);
+  }
+  updatePrayerDashboard();
+}
 function renderSurahListLanguage(){document.querySelectorAll("#surahList .surah").forEach((el,i)=>{const nm=el.querySelector(".nm");if(nm&&SURAHS[i])nm.textContent=surahNameEnglish(i+1,SURAHS[i].name);const meta=el.querySelector(".meta");if(meta&&SURAHS[i])meta.textContent=(appLang==="en"?SURAHS[i].numberOfAyahs+" Ayahs · "+(SURAHS[i].revelationType==="Meccan"?"Meccan":"Medinan"):toAr(SURAHS[i].numberOfAyahs)+" آية · "+(SURAHS[i].revelationType==="Meccan"?"مكية":"مدنية"))})}
 function catPct(c){let n=0;c.items.forEach((it,i)=>{if(adhkarProgress[c.name+":"+i]===0)n++});return Math.round(n/c.items.length*100)||0}
-function showFavorites(){remoteActive=false;$("home").style.display="none";$("reader").style.display="none";$("adhkar").style.display="block";$("fab").style.display="none";$("gearBtn").style.display="none";$("title").textContent=tr("favorites");const box=$("adhkar");box.innerHTML="";if(!favorites.length){box.innerHTML=`<div class="dk" style="text-align:center">${tr("noFavorites")}</div>`;return}favorites.forEach(f=>{const d=document.createElement("div");d.className="dk";const h=document.createElement("button");h.className="favbtn on";h.textContent="♥";h.onclick=()=>{favorites=favorites.filter(x=>x.id!==f.id);store.set("adhkarFavorites",favorites);showFavorites()};d.appendChild(h);const label=document.createElement("div");label.className="dknum";label.textContent=catName(f.cat);d.appendChild(label);const tx=document.createElement("div");tx.className="dt";tx.textContent=f.item.t||"";d.appendChild(tx);box.appendChild(d)})}
+function showFavorites(){
+  stopAll(); stopQibla(); remoteActive=false;
+  $("home").style.display="none"; $("reader").style.display="none"; $("adhkar").style.display="block";
+  $("fab").style.display="none"; $("gearBtn").style.display="none"; $("back").style.display="";
+  $("title").textContent=tr("favorites");
+  const box=$("adhkar"); box.innerHTML="";
+  if(!favorites.length){box.innerHTML=`<div class="dk" style="text-align:center">${tr("noFavorites")}</div>`;return;}
+  const groups=new Map();
+  favorites.forEach(f=>{const key=f.cat||"أذكار أخرى";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(f)});
+  groups.forEach((items,category)=>{
+    const heading=document.createElement("div");heading.className="homeSectionTitle";heading.textContent=catName(category);box.appendChild(heading);
+    items.forEach(f=>{
+      const d=document.createElement("div");d.className="dk";
+      const source=(ADHKAR.find(c=>c.name===category)||TASBIH_LIST.find(c=>c.name===category));
+      const parsedIndex=Number(String(f.id||"").split(":").pop());const idx=Number.isInteger(parsedIndex)&&parsedIndex>=0?parsedIndex:(source?source.items.findIndex(it=>it===f.item):-1);
+      const n=document.createElement("div");n.className="dknum";n.textContent=appLang==="en"?`Saved · Dhikr ${idx>=0?idx+1:""}`:`ذكر محفوظ${idx>=0?" · الذكر رقم "+toAr(idx+1):""}`;d.appendChild(n);
+      const h=document.createElement("button");h.className="favbtn on";h.textContent="♥";h.setAttribute("aria-label",appLang==="en"?"Remove from favorites":"إزالة من المفضلة");
+      h.onclick=()=>{favorites=favorites.filter(x=>x.id!==f.id);store.set("adhkarFavorites",favorites);showFavorites()};d.appendChild(h);
+      const it=f.item||{};
+      if(it.h){const hint=document.createElement("div");hint.className="h";hint.textContent=appLang==="en"?translateAdhkarHint(it.h):it.h;d.appendChild(hint)}
+      if(it.n){const note=document.createElement("div");note.className="nt";note.textContent=it.n;d.appendChild(note)}
+      if(it.pre){const pre=document.createElement("div");pre.className="nt";pre.textContent=it.pre;d.appendChild(pre)}
+      const body=document.createElement("div");body.className="dt";body.style.whiteSpace="pre-line";
+      if(it.q){body.textContent=appLang==="en"?"Loading Quran text…":"جاري تحميل الآيات…";fetchQ(it.q).then(t=>body.textContent=t).catch(()=>body.textContent=appLang==="en"?"Could not load Quran text.":"تعذّر تحميل الآيات")}
+      else body.textContent=it.t||"";
+      d.appendChild(body);
+      if(it.fd){const fd=document.createElement("div");fd.className="nt";fd.textContent=it.fd;d.appendChild(fd)}
+      if(it.c>1){const count=document.createElement("div");count.className="nt";count.textContent=appLang==="en"?`Repeat ${it.c} times`:`التكرار: ${toAr(it.c)} مرات`;d.appendChild(count)}
+      box.appendChild(d);
+    });
+  });
+  window.scrollTo(0,0);
+}
 function openLanguagePicker(){$("sheetTitle").textContent=tr("language");const l=$("sheetList");l.innerHTML="";[["العربية","ar"],["English","en"]].forEach(([name,code])=>{const b=document.createElement("button");b.className="rc"+(appLang===code?" on":"");b.textContent=name;b.onclick=()=>{appLang=code;store.set("appLang",code);applyLanguage();closeSheet()};l.appendChild(b)});openSheet()}
 function showAbout(){goHome();$("home").style.display="none";$("adhkar").style.display="block";$("title").textContent=tr("about");$("adhkar").innerHTML=appLang==="en"?`<div id="aboutPanel"><div style="font-size:48px">🕌</div><h2>The Holy Quran</h2><p>A Quran, adhkar and daily worship application.</p><p class="ver">${APP_VER}</p></div>`:`<div id="aboutPanel"><div style="font-size:48px">🕌</div><h2>القرآن الكريم</h2><p>تطبيق القرآن الكريم والأذكار والعبادات اليومية.</p><p class="ver">${APP_VER}</p></div>`}
+
+// ===== رمضان وأسماء الله الحسنى =====
+const ALLAH_NAMES = [
+["الرَّحْمَٰنُ","The Most Merciful"],["الرَّحِيمُ","The Especially Merciful"],["الْمَلِكُ","The King"],["الْقُدُّوسُ","The Most Holy"],["السَّلَامُ","The Source of Peace"],["الْمُؤْمِنُ","The Giver of Faith"],["الْمُهَيْمِنُ","The Guardian"],["الْعَزِيزُ","The Almighty"],["الْجَبَّارُ","The Compeller"],["الْمُتَكَبِّرُ","The Supreme"],
+["الْخَالِقُ","The Creator"],["الْبَارِئُ","The Originator"],["الْمُصَوِّرُ","The Fashioner"],["الْغَفَّارُ","The All-Forgiving"],["الْقَهَّارُ","The Subduer"],["الْوَهَّابُ","The Bestower"],["الرَّزَّاقُ","The Provider"],["الْفَتَّاحُ","The Opener"],["الْعَلِيمُ","The All-Knowing"],["الْقَابِضُ","The Withholder"],
+["الْبَاسِطُ","The Expander"],["الْخَافِضُ","The Abaser"],["الرَّافِعُ","The Exalter"],["الْمُعِزُّ","The Giver of Honor"],["الْمُذِلُّ","The Humiliator"],["السَّمِيعُ","The All-Hearing"],["الْبَصِيرُ","The All-Seeing"],["الْحَكَمُ","The Judge"],["الْعَدْلُ","The Utterly Just"],["اللَّطِيفُ","The Subtle and Kind"],
+["الْخَبِيرُ","The All-Aware"],["الْحَلِيمُ","The Forbearing"],["الْعَظِيمُ","The Magnificent"],["الْغَفُورُ","The Great Forgiver"],["الشَّكُورُ","The Appreciative"],["الْعَلِيُّ","The Most High"],["الْكَبِيرُ","The Most Great"],["الْحَفِيظُ","The Preserver"],["الْمُقِيتُ","The Sustainer"],["الْحَسِيبُ","The Reckoner"],
+["الْجَلِيلُ","The Majestic"],["الْكَرِيمُ","The Most Generous"],["الرَّقِيبُ","The Watchful"],["الْمُجِيبُ","The Responsive"],["الْوَاسِعُ","The All-Encompassing"],["الْحَكِيمُ","The All-Wise"],["الْوَدُودُ","The Most Loving"],["الْمَجِيدُ","The Glorious"],["الْبَاعِثُ","The Resurrector"],["الشَّهِيدُ","The Witness"],
+["الْحَقُّ","The Truth"],["الْوَكِيلُ","The Trustee"],["الْقَوِيُّ","The All-Strong"],["الْمَتِينُ","The Firm"],["الْوَلِيُّ","The Protecting Friend"],["الْحَمِيدُ","The Praiseworthy"],["الْمُحْصِي","The Enumerator"],["الْمُبْدِئُ","The Originator"],["الْمُعِيدُ","The Restorer"],["الْمُحْيِي","The Giver of Life"],
+["الْمُمِيتُ","The Bringer of Death"],["الْحَيُّ","The Ever-Living"],["الْقَيُّومُ","The Self-Subsisting"],["الْوَاجِدُ","The Finder"],["الْمَاجِدُ","The Noble"],["الْوَاحِدُ","The One"],["الْأَحَدُ","The Unique One"],["الصَّمَدُ","The Eternal Refuge"],["الْقَادِرُ","The All-Powerful"],["الْمُقْتَدِرُ","The Omnipotent"],["الْمُقَدِّمُ","The Expediter"],
+["الْمُؤَخِّرُ","The Delayer"],["الْأَوَّلُ","The First"],["الْآخِرُ","The Last"],["الظَّاهِرُ","The Manifest"],["الْبَاطِنُ","The Hidden"],["الْوَالِي","The Governor"],["الْمُتَعَالِي","The Most Exalted"],["الْبَرُّ","The Source of Goodness"],["التَّوَّابُ","The Accepter of Repentance"],["الْمُنْتَقِمُ","The Avenger"],
+["الْعَفُوُّ","The Pardoner"],["الرَّؤُوفُ","The Most Kind"],["مَالِكُ الْمُلْكِ","Master of the Kingdom"],["ذُو الْجَلَالِ وَالْإِكْرَامِ","Lord of Majesty and Honor"],["الْمُقْسِطُ","The Equitable"],["الْجَامِعُ","The Gatherer"],["الْغَنِيُّ","The Self-Sufficient"],["الْمُغْنِي","The Enricher"],["الْمَانِعُ","The Preventer"],["الضَّارُّ","The Distresser"],
+["النَّافِعُ","The Benefactor"],["النُّورُ","The Light"],["الْهَادِي","The Guide"],["الْبَدِيعُ","The Incomparable Originator"],["الْبَاقِي","The Everlasting"],["الْوَارِثُ","The Inheritor"],["الرَّشِيدُ","The Guide to the Right Path"],["الصَّبُورُ","The Patient"]
+];
+function showNames(){
+  stopAll();stopQibla();$("home").style.display="none";$("reader").style.display="none";$("adhkar").style.display="block";$("fab").style.display="none";$("gearBtn").style.display="none";$("back").style.display="";
+  $("title").textContent=tr("names");const box=$("adhkar");box.innerHTML="";
+  const intro=document.createElement("p");intro.className="nt";intro.textContent=appLang==="en"?"The 99 Beautiful Names of Allah":"الأسماء المشهورة في القائمة المتداولة، وقد اختلف أهل العلم في تعيين سرد الأسماء التسعة والتسعين";box.appendChild(intro);
+  ALLAH_NAMES.forEach(([ar,en],i)=>{const d=document.createElement("div");d.className="dk";const num=document.createElement("div");num.className="dknum";num.textContent=appLang==="en"?`Name ${i+1} of 99`:`الاسم ${toAr(i+1)} من ٩٩`;d.appendChild(num);const name=document.createElement("div");name.className="dt";name.textContent=ar;d.appendChild(name);if(appLang==="en"){const meaning=document.createElement("div");meaning.className="englishMeaning";meaning.textContent=en;d.appendChild(meaning)}box.appendChild(d)});
+}
+function showRamadan(){
+  stopAll();stopQibla();$("home").style.display="none";$("reader").style.display="none";$("adhkar").style.display="block";$("fab").style.display="none";$("gearBtn").style.display="none";$("back").style.display="";
+  $("title").textContent=tr("ramadan");const box=$("adhkar");box.innerHTML="";
+  const section=(title,body)=>{const d=document.createElement("div");d.className="dk";const h=document.createElement("div");h.className="h";h.textContent=title;d.appendChild(h);const p=document.createElement("div");p.className="dt";p.style.whiteSpace="pre-line";p.textContent=body;d.appendChild(p);box.appendChild(d)};
+  section(appLang==="en"?"Fasting intention and purpose":"فضل الصيام ومقصده",appLang==="en"?"Fasting Ramadan is an obligation for Muslims who meet its conditions. It is a time for taqwa, patience, worship, generosity and caring for others.":"صيام رمضان فريضة على المسلم المستطيع المستوفي للشروط، وهو شهر التقوى والصبر والعبادة والجود والإحسان إلى الناس.");
+  section(appLang==="en"?"Qur’an during Ramadan":"القرآن في رمضان",appLang==="en"?"Set a realistic daily portion, read with reflection, and keep a steady routine. You can use the Quran section to continue your reading.":"اجعل لك وردًا يوميًا مناسبًا، واقرأ بتدبر، وحافظ على الاستمرار. ويمكنك متابعة القراءة من قسم القرآن الكريم.");
+  section(appLang==="en"?"Laylat al-Qadr":"ليلة القدر",appLang==="en"?"Seek Laylat al-Qadr in the last ten nights, especially the odd nights, with prayer, Qur’an and supplication.":"تحرَّ ليلة القدر في العشر الأواخر، وخاصة الليالي الوترية، بالصلاة والقرآن والدعاء.");
+  section(appLang==="en"?"Supplication when breaking the fast":"دعاء الإفطار",appLang==="en"?"The thirst has gone, the veins are moistened, and the reward is assured, if Allah wills.":"ذَهَبَ الظَّمَأُ، وَابْتَلَّتِ الْعُرُوقُ، وَثَبَتَ الْأَجْرُ إِنْ شَاءَ اللَّهُ.");
+  section(appLang==="en"?"Supplication for Laylat al-Qadr":"دعاء ليلة القدر",appLang==="en"?"O Allah, You are Pardoning and You love to pardon, so pardon me.":"اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي.");
+  section(appLang==="en"?"Authentic hadith":"حديث نبوي",appLang==="en"?"Whoever fasts Ramadan out of faith and seeking reward, his previous sins will be forgiven. (Sahih al-Bukhari and Sahih Muslim)":"قال رسول الله ﷺ: «مَنْ صَامَ رَمَضَانَ إِيمَانًا وَاحْتِسَابًا غُفِرَ لَهُ مَا تَقَدَّمَ مِنْ ذَنْبِهِ». متفق عليه.");
+  section(appLang==="en"?"Daily Ramadan checklist":"أعمال يومية مقترحة في رمضان",appLang==="en"?"• Perform the five prayers\n• Read your daily Qur’an portion\n• Give charity, even a little\n• Remember Allah and make dua\n• Avoid harmful speech and actions\n• Pray at night as you are able":"• المحافظة على الصلوات الخمس\n• قراءة الورد اليومي من القرآن\n• الصدقة ولو بالقليل\n• الإكثار من الذكر والدعاء\n• حفظ اللسان والجوارح\n• قيام الليل بحسب الاستطاعة");
+}
 
 // ===== التنقل والواجهة الرئيسية =====
 function goHome(){
@@ -1639,7 +1724,7 @@ function goHome(){
   $("home").style.display="block"; $("home").classList.remove("quranBrowse"); $("gearBtn").style.display="none";
   $("fab").style.display="grid"; $("back").style.display="none";
   $("title").textContent=appLang==="en"?"The Holy Quran":"القرآن الكريم"; $("bar").classList.remove("on");
-  if(dashboardTimer) clearInterval(dashboardTimer); updatePrayerDashboard();
+  updatePrayerDashboard();
 }
 function openDashboardTile(key){
   if(key==="quran"){$("home").classList.add("quranBrowse");return;}
@@ -1648,15 +1733,16 @@ function openDashboardTile(key){
   if(key==="favorites"){showFavorites();return;}
   if(key==="prayer"){openSection(PRAYER,tr("prayer"));showTimes();return;}
   if(key==="qibla"){openSection(PRAYER,tr("prayer"));showQibla();return;}
-  if(key==="duas"){openSection(ADHKAR,tr("duas"));return;}
-  if(key==="ramadan"){openSection(ADHKAR,tr("ramadan"));return;}
-  if(key==="names"){openSection(ADHKAR,tr("names"));return;}
+  if(key==="ramadan"){showRamadan();return;}
+  if(key==="names"){showNames();return;}
 }
 document.querySelectorAll(".homeTile").forEach(b=>b.addEventListener("click",()=>openDashboardTile(b.dataset.go)));
 $("openSurahList").onclick=()=>{$("home").classList.add("quranBrowse");window.scrollTo(0,0)};
 $("allPrayerTimes").onclick=()=>openDashboardTile("prayer");
-let dashboardTimer=null, dashboardData=null;
+let dashboardTimer=null, dashboardData=null, dashboardBusy=false;
 async function updatePrayerDashboard(){
+  if(dashboardBusy) return;
+  dashboardBusy=true;
   try{
     if(!dashboardData){const info=await loadDays();dashboardData=info.days;}
     const now=new Date(),today=dashboardData.find(d=>d.date.gregorian.date===dayKey(now));if(!today)return;
@@ -1668,6 +1754,7 @@ async function updatePrayerDashboard(){
     $("nextPrayerName").textContent=appLang==="en"?en:name;$("prayerCountdown").textContent=`${String(hh).padStart(2,"0")}:${String(mm).padStart(2,"0")}:${String(ss).padStart(2,"0")}`;
     const [ph,pm]=today.timings[nk].slice(0,5).split(":").map(Number);$("nextPrayerTime").textContent=(appLang==="en"?"At ":"موعد الصلاة ")+fmt12(ph,pm);
   }catch(e){$("nextPrayerName").textContent=appLang==="en"?"Prayer times unavailable":"تعذّر تحميل المواقيت";$("prayerCountdown").textContent="--:--:--"}
+  finally { dashboardBusy=false; }
 }
 function startDashboardClock(){if(dashboardTimer)clearInterval(dashboardTimer);dashboardData=null;updatePrayerDashboard();dashboardTimer=setInterval(updatePrayerDashboard,1000)}
 startDashboardClock();
