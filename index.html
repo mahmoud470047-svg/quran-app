@@ -552,7 +552,7 @@ function updateBar(){
 $("back").onclick = () => {
   if($("adhkar").style.display === "block" && $("title").textContent===tr("tasbih") && document.querySelector(".tasbihCounter")){ showTasbihMenu(); return; }
   if($("adhkar").style.display === "block" && adhkarInItems){ showCats(); return; }
-  if($("adhkar").style.display === "block" && remoteActive){ openSection(ADHKAR, "الأذكار"); return; }
+  // لا تفرض الرجوع إلى قائمة الأذكار عند الخروج من أي قسم؛ ارجع إلى الشاشة السابقة (الرئيسية).
   stopAll();
   stopQibla();
   $("reader").style.display = "none";
